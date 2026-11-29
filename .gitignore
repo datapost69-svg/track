@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-electron
+release
+*.sqlite
+user-content/
+src/core/content/userLibrary.generated.ts
+screenshots/private/

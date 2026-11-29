@@ -1,0 +1,642 @@
+{
+ "version": 1,
+ "growth_cm_per_month": 1.25,
+ "note": "Lengths are front-section cm from the crown unless an area is named. Months assume ~5 cm start and ~1.25 cm/month (haircare.md growth model); estimates only.",
+ "presets": [
+  {
+   "id": "wolf",
+   "name": "Shaggy wolf cut / shag mullet",
+   "featured": true,
+   "reference": true,
+   "summary": "Choppy layers, heavy curtain bangs, volume on top, wispy collarbone-to-shoulder ends, worn with natural wave.",
+   "lengthGoal": "shoulder",
+   "targetCm": 25,
+   "minLengthCm": {
+    "top": 12,
+    "fringe": 14,
+    "sides": 10,
+    "back": 25
+   },
+   "monthsFromShort": 16,
+   "stages": [
+    {
+     "name": "Short shag start",
+     "untilCm": 10,
+     "look": "Short choppy top, back starting to cover the nape.",
+     "ask": "Keep all the length at the back. Add short choppy layers on top only. Leave the front long so the fringe can grow.",
+     "styling": "Texture spray at the roots, rough dry with fingers, push the front to one side."
+    },
+    {
+     "name": "Fringe to the eyes",
+     "untilCm": 14,
+     "look": "Fringe reaches brows to bridge of the nose; sides puff out.",
+     "ask": "Point-cut a curtain fringe that starts at the cheekbone. Texturise the top. Tidy the sides lightly; don't take length from the back.",
+     "styling": "Blow the fringe out and away from the centre parting with fingers or a round brush."
+    },
+    {
+     "name": "Mullet phase",
+     "untilCm": 20,
+     "look": "Back clearly longer than the sides; crown has volume.",
+     "ask": "Shag the crown with choppy layers for lift. Keep the back length. Razor or point-cut the ends for wispy texture. Blend the sides into the back.",
+     "styling": "Scrunch mousse or curl cream through damp hair, diffuse on low with the head tipped."
+    },
+    {
+     "name": "Full wolf",
+     "untilCm": 26,
+     "look": "Curtain bangs, layered crown, wispy ends at collarbone to shoulder.",
+     "ask": "Maintenance only: dust the ends, refresh the curtain bangs at cheekbone length, re-cut the crown layers, keep the wispy back length.",
+     "styling": "Full routine below; a little cream on the ends keeps them separated and wispy."
+    }
+   ],
+   "stylingSteps": [
+    "Start on damp, towel-blotted hair (T-shirt towel).",
+    "Heat protectant if using a dryer.",
+    "Sea salt or texture spray at the roots; mousse or light curl cream through the lengths.",
+    "Scrunch upwards to encourage the natural wave.",
+    "Diffuse on low or air-dry; don't brush once dry.",
+    "Blow the curtain bangs out away from the parting.",
+    "Finish with a pea-sized bit of cream twisted through the ends."
+   ],
+   "products": [
+    {
+     "name": "Sea salt / texture spray",
+     "item": "hair.styling_light"
+    },
+    {
+     "name": "Mousse or light curl cream",
+     "item": "hair.leave_in"
+    },
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Diffuser (optional)",
+     "item": "hair.diffuser"
+    },
+    {
+     "name": "Round brush for the bangs (optional)",
+     "item": "hair.round_brush"
+    }
+   ],
+   "trimEveryDays": 49,
+   "suits": {
+    "hairTypes": [
+     "wavy",
+     "curly",
+     "straight with texture spray or a loose perm"
+    ],
+    "faceShapes": [
+     "oval",
+     "heart",
+     "long",
+     "round (crown height helps)"
+    ],
+    "lengthNeeded": "about 12 cm on top, 14 cm fringe, 25 cm at the back",
+    "upkeep": "medium: trim every 6-8 weeks, 10 min styling",
+    "settings": [
+     "casual",
+     "creative or alt",
+     "nights out"
+    ]
+   },
+   "worksBestWhen": "Hair has some natural wave or texture, and you're happy with a slightly undone look."
+  },
+  {
+   "id": "curtain_mid",
+   "name": "Curtain bangs, mid-length",
+   "summary": "Centre-parted curtain fringe sweeping into chin-to-jaw length hair.",
+   "lengthGoal": "chin",
+   "targetCm": 18,
+   "minLengthCm": {
+    "top": 16,
+    "fringe": 12,
+    "sides": 15,
+    "back": 18
+   },
+   "monthsFromShort": 10,
+   "stages": [
+    {
+     "name": "Grow the front",
+     "untilCm": 10,
+     "look": "Short sides, front getting long.",
+     "ask": "Leave the front and top alone. Tidy the nape and around the ears only.",
+     "styling": "Push the front forward and to one side with a little cream."
+    },
+    {
+     "name": "Centre part forms",
+     "untilCm": 14,
+     "look": "Fringe reaches the cheekbone; a parting starts to hold.",
+     "ask": "Cut a soft curtain fringe from the cheekbone down. Leave length elsewhere; take bulk out of the sides if they puff.",
+     "styling": "Blow-dry the fringe with a centre part, rolling each side outward."
+    },
+    {
+     "name": "Mid-length",
+     "untilCm": 19,
+     "look": "Curtains blend into chin-to-jaw length.",
+     "ask": "Long layers around the face starting at the cheekbone. Dust the ends; keep the overall length.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Damp hair, heat protectant.",
+    "Part in the centre while wet.",
+    "Blow-dry the fringe pieces outward over a round brush or fingers.",
+    "Light cream through the ends.",
+    "Refresh second-day bangs with a little water and a quick blow-dry."
+   ],
+   "products": [
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Round brush",
+     "item": "hair.round_brush"
+    },
+    {
+     "name": "Light styling cream",
+     "item": "hair.styling_light"
+    }
+   ],
+   "trimEveryDays": 56,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy"
+    ],
+    "faceShapes": [
+     "oval",
+     "square",
+     "long",
+     "heart"
+    ],
+    "lengthNeeded": "12 cm fringe, 16-18 cm elsewhere",
+    "upkeep": "medium: fringe refresh every 4-6 weeks",
+    "settings": [
+     "everyday",
+     "office",
+     "soft looks"
+    ]
+   },
+   "worksBestWhen": "You can blow-dry the fringe most days; very curly hair needs a looser curtain."
+  },
+  {
+   "id": "fluffy_fringe",
+   "name": "Fluffy textured fringe (e-boy / k-style)",
+   "summary": "Full, soft fringe to the brows or eyes with fluffy volume on top and shorter tapered sides.",
+   "lengthGoal": "keep_short",
+   "targetCm": 11,
+   "minLengthCm": {
+    "top": 10,
+    "fringe": 11,
+    "sides": 5,
+    "back": 5
+   },
+   "monthsFromShort": 5,
+   "stages": [
+    {
+     "name": "Building the top",
+     "untilCm": 8,
+     "look": "Top longer than sides; fringe above the brows.",
+     "ask": "Keep the top and fringe growing. Soft taper on the sides and back, no hard fade lines.",
+     "styling": "Blow-dry forward with fingers for lift."
+    },
+    {
+     "name": "Fluffy fringe",
+     "untilCm": 12,
+     "look": "Fringe at brows to eyes, rounded fluffy shape.",
+     "ask": "Texturise the top and fringe with point cutting for a soft, fluffy finish. Keep the sides soft and close. Keep the fringe at brow-to-eye length.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Damp hair, heat protectant.",
+    "Blow-dry downward and forward, lifting the roots with fingers.",
+    "Shape the fringe slightly rounded over a brush.",
+    "Tiny amount of matte paste or texture spray to separate pieces.",
+    "Optional: a loose 'down perm' or wave perm from a salon for hold."
+   ],
+   "products": [
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Matte paste or texture spray",
+     "item": "hair.styling_light"
+    },
+    {
+     "name": "Hair dryer",
+     "item": "hair.dryer"
+    }
+   ],
+   "trimEveryDays": 35,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy"
+    ],
+    "faceShapes": [
+     "oval",
+     "long",
+     "heart",
+     "square (soft fringe softens the jaw)"
+    ],
+    "lengthNeeded": "10-12 cm top and fringe, 5 cm sides",
+    "upkeep": "medium-high: trim every 4-5 weeks, daily blow-dry",
+    "settings": [
+     "everyday",
+     "casual",
+     "alt / e-boy looks"
+    ]
+   },
+   "worksBestWhen": "Hair is fine to medium and you're happy to blow-dry daily."
+  },
+  {
+   "id": "soft_bob",
+   "name": "Soft bob / chin-length layered bob",
+   "summary": "Rounded chin-length bob with soft internal layers; can be worn tucked or with a side fringe.",
+   "lengthGoal": "chin",
+   "targetCm": 19,
+   "minLengthCm": {
+    "top": 18,
+    "fringe": 15,
+    "sides": 18,
+    "back": 16
+   },
+   "monthsFromShort": 12,
+   "stages": [
+    {
+     "name": "Even out",
+     "untilCm": 10,
+     "look": "Sides catching up with the top.",
+     "ask": "Only tidy the nape and over the ears. Let the sides grow to match the top.",
+     "styling": "Tuck behind the ears; clips help here."
+    },
+    {
+     "name": "Awkward ear length",
+     "untilCm": 14,
+     "look": "Sides puff around the ears.",
+     "ask": "Take bulk out of the sides with internal layers. Keep the perimeter growing. Shape the nape short and neat.",
+     "styling": "Smooth cream, tuck or clip the sides."
+    },
+    {
+     "name": "Chin bob",
+     "untilCm": 20,
+     "look": "One length at the chin with soft movement.",
+     "ask": "Cut a soft chin-length bob with internal layers. Slight graduation at the back; keep the front at chin length.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Damp hair, heat protectant.",
+    "Rough dry, then smooth the ends under with a round brush.",
+    "Optional flat iron flick at the ends.",
+    "Small amount of smoothing cream."
+   ],
+   "products": [
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Round brush",
+     "item": "hair.round_brush"
+    },
+    {
+     "name": "Clips for the grow-out",
+     "item": "hair.clips"
+    },
+    {
+     "name": "Flat iron (optional)",
+     "item": "hair.flat_iron"
+    }
+   ],
+   "trimEveryDays": 56,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy",
+     "curly (cut dry, with more layers)"
+    ],
+    "faceShapes": [
+     "oval",
+     "heart",
+     "long",
+     "square (soft layers)"
+    ],
+    "lengthNeeded": "18-20 cm all round",
+    "upkeep": "medium: trim every 8 weeks",
+    "settings": [
+     "everyday",
+     "office",
+     "dressy"
+    ]
+   },
+   "worksBestWhen": "You want a polished shape that still looks soft."
+  },
+  {
+   "id": "long_layered",
+   "name": "Long layered (past the shoulders)",
+   "summary": "Long hair past the shoulders with long layers and face-framing pieces.",
+   "lengthGoal": "long",
+   "targetCm": 32,
+   "minLengthCm": {
+    "top": 28,
+    "fringe": 18,
+    "sides": 28,
+    "back": 32
+   },
+   "monthsFromShort": 22,
+   "stages": [
+    {
+     "name": "Short to ears",
+     "untilCm": 12,
+     "look": "Grow-out shag stage.",
+     "ask": "Keep the back and top growing. Tidy around the ears and nape only.",
+     "styling": "Texture product, side part."
+    },
+    {
+     "name": "Chin",
+     "untilCm": 19,
+     "look": "Chin length; can be tucked.",
+     "ask": "Dust the ends. Add face-framing at the cheekbone so the shape doesn't go triangular.",
+     "styling": "Tuck, clips, low half-up."
+    },
+    {
+     "name": "Shoulder",
+     "untilCm": 26,
+     "look": "Touches the shoulders; flicks out.",
+     "ask": "Long layers from the chin down. Dust only; no length off.",
+     "styling": "Low ponytail or half-up with soft ties."
+    },
+    {
+     "name": "Long",
+     "untilCm": 34,
+     "look": "Past the shoulders with movement.",
+     "ask": "Maintenance: dust ends, refresh face-framing layers.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Detangle with a wide-tooth comb from the ends up.",
+    "Leave-in or light conditioner on the lengths.",
+    "Air-dry or rough dry on medium; round brush for the face-framing pieces.",
+    "Protect ends at night with a loose plait or soft tie."
+   ],
+   "products": [
+    {
+     "name": "Wide-tooth comb",
+     "item": "hair.widetooth_comb"
+    },
+    {
+     "name": "Leave-in conditioner",
+     "item": "hair.leave_in"
+    },
+    {
+     "name": "Soft hair ties",
+     "item": "hair.soft_ties"
+    },
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    }
+   ],
+   "trimEveryDays": 84,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy",
+     "curly",
+     "coily"
+    ],
+    "faceShapes": [
+     "oval",
+     "round (long layers lengthen)",
+     "square",
+     "heart"
+    ],
+    "lengthNeeded": "30+ cm at the back",
+    "upkeep": "low-medium: dust every 10-12 weeks",
+    "settings": [
+     "everyday",
+     "dressy",
+     "any"
+    ]
+   },
+   "worksBestWhen": "You're patient with a long grow-out; the shoulder stage is the hardest."
+  },
+  {
+   "id": "textured_crop",
+   "name": "Messy textured crop / short shag",
+   "summary": "Short, messy, choppy top with soft sides; quickest look to get and keep.",
+   "lengthGoal": "keep_short",
+   "targetCm": 8,
+   "minLengthCm": {
+    "top": 7,
+    "fringe": 7,
+    "sides": 4,
+    "back": 4
+   },
+   "monthsFromShort": 2,
+   "stages": [
+    {
+     "name": "Textured crop",
+     "untilCm": 9,
+     "look": "Choppy, piecey top falling forward.",
+     "ask": "Point-cut the top for a choppy, messy texture, fringe falling forward to the brows. Soft scissor-cut sides, no skin fade.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Towel-dry.",
+    "Texture spray or sea salt spray.",
+    "Rough dry with fingers, pushing forward.",
+    "Pinch pieces with a little matte paste."
+   ],
+   "products": [
+    {
+     "name": "Sea salt / texture spray",
+     "item": "hair.styling_light"
+    },
+    {
+     "name": "Matte paste",
+     "item": "hair.styling_light"
+    }
+   ],
+   "trimEveryDays": 35,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy",
+     "curly"
+    ],
+    "faceShapes": [
+     "oval",
+     "long",
+     "heart",
+     "square"
+    ],
+    "lengthNeeded": "7-8 cm on top",
+    "upkeep": "low: 5 min styling, trim every 4-5 weeks",
+    "settings": [
+     "everyday",
+     "sport",
+     "casual"
+    ]
+   },
+   "worksBestWhen": "You want a soft short look now, or a neat base while growing toward a shag."
+  },
+  {
+   "id": "middle_part",
+   "name": "Middle-part flow (chin to jaw)",
+   "summary": "Centre parting with hair falling evenly to the chin or jaw, no fringe.",
+   "lengthGoal": "chin",
+   "targetCm": 17,
+   "minLengthCm": {
+    "top": 17,
+    "fringe": 17,
+    "sides": 16,
+    "back": 15
+   },
+   "monthsFromShort": 10,
+   "stages": [
+    {
+     "name": "Grow the front",
+     "untilCm": 11,
+     "look": "Front pushed back or to the side.",
+     "ask": "Leave the front and top growing. Tidy the nape only.",
+     "styling": "Cream, push back or to one side."
+    },
+    {
+     "name": "Parting holds",
+     "untilCm": 15,
+     "look": "Front reaches the cheekbone and falls to both sides.",
+     "ask": "Even the front so it parts in the centre. Remove bulk at the sides. Keep the overall length.",
+     "styling": "Blow-dry with a centre part, flicking each side out."
+    },
+    {
+     "name": "Flow",
+     "untilCm": 18,
+     "look": "Even curtain of hair at chin to jaw.",
+     "ask": "Light long layers so it moves. Keep the length at chin to jaw; dust ends.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Part in the centre while damp.",
+    "Heat protectant.",
+    "Blow-dry each side down and slightly out.",
+    "Light cream on the ends; tuck behind the ears if you like."
+   ],
+   "products": [
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Light styling cream",
+     "item": "hair.styling_light"
+    }
+   ],
+   "trimEveryDays": 63,
+   "suits": {
+    "hairTypes": [
+     "straight",
+     "wavy"
+    ],
+    "faceShapes": [
+     "oval",
+     "long",
+     "heart"
+    ],
+    "lengthNeeded": "16-18 cm all round",
+    "upkeep": "low-medium",
+    "settings": [
+     "everyday",
+     "office",
+     "casual"
+    ]
+   },
+   "worksBestWhen": "Hair is straight to wavy; strong cowlicks at the front make a centre part harder."
+  },
+  {
+   "id": "hime",
+   "name": "Hime-inspired / long with face-framing",
+   "summary": "Long hair with cheek-to-jaw length side locks and an optional straight fringe.",
+   "lengthGoal": "long",
+   "targetCm": 32,
+   "minLengthCm": {
+    "top": 28,
+    "fringe": 10,
+    "sides": 14,
+    "back": 32
+   },
+   "monthsFromShort": 24,
+   "stages": [
+    {
+     "name": "Grow everything",
+     "untilCm": 19,
+     "look": "Grow-out stages as for long hair.",
+     "ask": "Keep all length. Tidy only what sticks out around the ears and nape.",
+     "styling": "Clips and tucking."
+    },
+    {
+     "name": "Shoulder",
+     "untilCm": 26,
+     "look": "Shoulder length.",
+     "ask": "Dust the ends. Keep the side sections at the front long for the side locks later.",
+     "styling": "Half-up, soft ties."
+    },
+    {
+     "name": "Hime cut",
+     "untilCm": 34,
+     "look": "Long back, blunt side locks at the cheek or jaw, optional blunt fringe.",
+     "ask": "Cut blunt side locks at cheekbone-to-jaw length from the front sections. Optional blunt fringe at the brows. Keep the back long and blunt or lightly layered.",
+     "styling": "Full routine below."
+    }
+   ],
+   "stylingSteps": [
+    "Detangle gently.",
+    "Heat protectant.",
+    "Flat iron the side locks straight and blunt.",
+    "Smooth the lengths; light serum on the ends."
+   ],
+   "products": [
+    {
+     "name": "Flat iron",
+     "item": "hair.flat_iron"
+    },
+    {
+     "name": "Heat protectant",
+     "item": "hair.heat_protect"
+    },
+    {
+     "name": "Wide-tooth comb",
+     "item": "hair.widetooth_comb"
+    }
+   ],
+   "trimEveryDays": 56,
+   "suits": {
+    "hairTypes": [
+     "straight (best)",
+     "wavy with straightening"
+    ],
+    "faceShapes": [
+     "oval",
+     "round (locks frame the cheeks)",
+     "heart"
+    ],
+    "lengthNeeded": "30+ cm back, 14 cm side locks",
+    "upkeep": "high: blunt lines show regrowth; trim every 8 weeks",
+    "settings": [
+     "dressy",
+     "alt / J-fashion",
+     "creative"
+    ]
+   },
+   "worksBestWhen": "Hair is straight and healthy at the ends; blunt lines need regular trims."
+  }
+ ]
+}

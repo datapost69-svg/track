@@ -1,0 +1,4 @@
+# check-private allowlist: one sha256 per line (64 lower-case hex), as printed by a check-private failure.
+# These are unsalted sha256 hashes of short phrases, so they can be guessed: only truly generic, non-private
+# list items (e.g. a plain exercise name) belong here, and every entry needs the user's approval.
+# Lines starting with # are comments. Any other line that is not a hash fails the check.

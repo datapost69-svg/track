@@ -1,0 +1,2 @@
+Blocked remote requests during screenshot run: 0
+
