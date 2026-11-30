@@ -5,7 +5,7 @@ import { seed, inferTimeOfDay, extraMealAllergens } from './seed';
 import { ALLERGENS, ALLERGEN_IDS, parseAllergyText } from './allergens';
 export { HAIR_PRESETS };
 import { toISODate, addDays, daysBetween, isIsoDate } from './dates';
-import { evaluatePhase, defaultThresholds, type PhaseEvaluation } from './phase';
+import { evaluatePhase, defaultThresholds, thresholdFor, type PhaseEvaluation } from './phase';
 import { eligibleEntries, entryIneligibleReason } from './eligibility';
 import { seededRng } from './rng';
 import { DEFAULT_NUTRITION, clampFloor, computeBalancedTarget, dayStatus, evaluateReduction, type IntakeDay } from './nutrition';
@@ -19,7 +19,8 @@ import { getContent, DATA_PROGRAMMES } from './content';
 import { explainEntry, explainTarget, explainMilestone } from './why';
 import { tableRows } from './content/parse';
 import { formatTimerTemplate, migrateTimerTemplate } from './timer';
-import { GAME_MODES, applySession, buildGamesSnapshot, mergeGamesState, sessionLevel, type GameModeId, type Comfort, type GamesState, type GameSession } from './games';
+import { GAME_MODES, applySession, buildGamesSnapshot, mergeGamesState, sessionLevel, categoryKeyForMode, planOptionalContribution, optionalPhaseLogs, optionalCategoryLogs, isoWeek, modeDef, levelRow, savedHoldCap, bpmRangeForRow, sanitizeGameLevel, sanitizeGameDate, sanitizeHoldS, sanitizeLastBpm, measuresFromRound, criteriaMetFor, compactGameEvents, type GameModeId, type Comfort, type GamesState, type GameSession, type OptionalContribution, type SessionMeasures } from './games';
+import { weekSpan, weekPlanIsComplete, isPacedSexualEntry, isPacedSexualCategory, restDaysInWeek, weekEventAlreadyEmitted, MIN_REST_DAYS_PER_WEEK, WEEKLY_PLAN_COMPLETED, SEXUAL_REST_RULE_MET_WEEK, type PlannedWeekItem } from './weekEvents';
 import { adaptExercises, activeTasks, dueTasks, applyBudget, taskPriority, resolveFrequency, lockReason, planWeek, type ProgTask, type Answers, type Locks } from './programme';
 import { questions as contentQuestions, mapAnswers, validateAnswers, mealAllowed, type SetupPlan } from './questionnaire';
 import { applyLimits, PAIR_EXERCISES, isHipGated } from './pairing';
@@ -185,43 +186,93 @@ export class PhaseService {
     const s = this.gamesState();
     if (p.muted != null) s.muted = !!p.muted;
     if (p.visualOnly != null) s.visualOnly = !!p.visualOnly;
-    if (p.mode && GAME_MODES.some((m) => m.id === p.mode) && p.lastBpm !== undefined) s.modes[p.mode].lastBpm = p.lastBpm;
+    if (p.mode && GAME_MODES.some((m) => m.id === p.mode) && p.lastBpm !== undefined) {
+      const row = levelRow(modeDef(getContent(), p.mode), s.modes[p.mode]?.level ?? 1);
+      const bpm = sanitizeLastBpm(p.lastBpm, bpmRangeForRow(row));
+      s.modes[p.mode].lastBpm = bpm === undefined ? s.modes[p.mode].lastBpm : bpm;
+    }
     this.setGamesState(s);
     return this.getGames();
   }
   saveGameRound(input: {
-    mode: GameModeId; level?: number; criteriaMet: boolean; comfort: Comfort; safetyStop?: boolean;
-    badDay?: boolean; notComfortable?: boolean; allRounds?: boolean; cleared?: boolean; holdS?: number; practice?: boolean; date?: string;
+    mode: GameModeId; level?: number; criteriaMet?: boolean; comfort: Comfort; safetyStop?: boolean;
+    badDay?: boolean; notComfortable?: boolean; allRounds?: boolean; cleared?: boolean; holdS?: number; fullRounds?: number; practice?: boolean; date?: string;
     lastBpm?: number | null;
+    attempts?: number[]; reps?: number; floorsCompleted?: number; blocksCompleted?: number; newPb?: boolean;
+    measures?: SessionMeasures;
   }) {
     if (!GAME_MODES.some((m) => m.id === input.mode)) throw new Error('unknown mode');
     const comfort = Number(input.comfort);
     if (!Number.isInteger(comfort) || comfort < 1 || comfort > 5) throw new Error('comfort must be 1 to 5');
     const s = this.gamesState();
-    if (input.lastBpm != null) s.modes[input.mode].lastBpm = input.lastBpm;
+    const date = sanitizeGameDate(input.date, this.today());
+    const level = input.level != null ? sanitizeGameLevel(input.level) : sessionPlayLevel(s, input.mode);
+    const row = levelRow(modeDef(getContent(), input.mode), level);
+    const cap = savedHoldCap(input.mode, row);
+    const holdS = sanitizeHoldS(input.holdS, cap);
+    const range = bpmRangeForRow(row);
+    const lastBpm = sanitizeLastBpm(input.lastBpm, range);
+    if (lastBpm !== undefined) s.modes[input.mode].lastBpm = lastBpm;
+    const safetyStop = !!input.safetyStop;
+    const measures = measuresFromRound(input.mode, row, { ...input, holdS, safetyStop }, s.bests[input.mode]?.best_hold_s ?? null);
+    const criteriaMet = criteriaMetFor(input.mode, measures);
     const session: GameSession = {
-      date: input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : this.today(),
+      date,
       mode: input.mode,
-      level: input.level ?? sessionPlayLevel(s, input.mode),
-      criteriaMet: !!input.criteriaMet,
+      level,
+      criteriaMet,
       comfort: comfort as Comfort,
-      safetyStop: !!input.safetyStop,
+      safetyStop,
       badDay: !!input.badDay,
       notComfortable: !!input.notComfortable,
       allRounds: !!input.allRounds,
-      cleared: input.cleared ?? !!input.criteriaMet,
-      holdS: input.holdS,
+      cleared: input.cleared ?? criteriaMet,
+      holdS,
+      fullRounds: input.fullRounds,
       practice: !!input.practice,
     };
     const r = applySession(s, session, this.nowIso());
+    const contributed = r.events.length > 0 && this.applyOptionalProgression(r.state, session);
     this.setGamesState(r.state);
+    if (contributed) {
+      const sex = this.listTracks().find((tr) => tr.kind === 'sexual');
+      if (sex) this.evaluateTrack(sex.id);
+    }
+    this.syncWeekAchievementEvents(session.date, 0);
     return { ...this.getGames(), logged: r.events.length > 0, events: r.events };
+  }
+
+  /** Optional game sessions may add a sexual-track completion day and category progress, within caps; they never become required plan items. */
+  private applyOptionalProgression(state: GamesState, session: GameSession): boolean {
+    const sex = this.listTracks().find((t) => t.kind === 'sexual');
+    if (!sex) return false;
+    const date = session.date;
+    const existing = this.getLog(sex.id, date);
+    const real = !!(existing && existing.completed);
+    const existingCats = real && existing?.category ? [existing.category] : [];
+    const prior = (state.contributions ?? []).filter((c) => c.date === date);
+    for (const c of prior) if (c.category && !existingCats.includes(c.category)) existingCats.push(c.category);
+    const week = isoWeek(date);
+    const optionalPhaseDaysInWeek = (state.contributions ?? []).filter((c) => c.phaseDay && isoWeek(c.date) === week && c.date !== date).length;
+    const optionalPhaseDaysInPhase = (state.contributions ?? []).filter((c) => c.phaseDay && c.date >= sex.phaseStartedOn && c.date !== date).length;
+    const contrib = planOptionalContribution(session, {
+      existingRealCompletion: real || prior.some((c) => c.phaseDay),
+      existingCategoriesOnDay: existingCats,
+      optionalPhaseDaysInWeek,
+      optionalPhaseDaysInPhase,
+      phaseThreshold: thresholdFor(sex),
+      category: categoryKeyForMode(getContent(), session.mode),
+    });
+    if (!contrib) return false;
+    state.contributions = [...(state.contributions ?? []).filter((c) => !(c.date === date && c.category === contrib.category)), contrib];
+    return contrib.phaseDay;
   }
   acknowledgeSafetyNotes() {
     const s = this.gamesState();
     if (s.events.some((e) => e.event === 'safety_notes_acknowledged')) return this.getGames();
     const ev = { event: 'safety_notes_acknowledged', at: this.nowIso(), date: this.today(), payload: {} };
     s.events.push(ev);
+    s.events = compactGameEvents(s.events);
     this.setGamesState(s);
     return this.getGames();
   }
@@ -229,9 +280,7 @@ export class PhaseService {
   getProgressionSettings(): ProgressionSettings { return sanitizeProgression(this.getSetting('progression', DEFAULT_PROGRESSION)); }
   updateProgressionSettings(patch: Partial<ProgressionSettings>): ProgressionSettings { const p = sanitizeProgression({ ...this.getProgressionSettings(), ...patch }); this.setSetting('progression', p); return p; }
   categoryLevels(trackId: number) {
-    const logs = this.db.all<any>('SELECT date, category, completed, not_comfortable FROM completion_logs WHERE track_id=?', [trackId])
-      .map((r) => ({ date: r.date, category: r.category ?? '', completed: !!r.completed, notComfortable: !!r.not_comfortable }));
-    return [...computeCategoryLevels(logs, this.getProgressionSettings()).values()];
+    return [...computeCategoryLevels(this.categorySessionLogs(trackId), this.getProgressionSettings()).values()];
   }
 
   getScheduleSettings(): ScheduleSettings {
@@ -325,7 +374,28 @@ export class PhaseService {
     this.changed();
     return this.getTrack(id);
   }
-  private trackLogs(trackId: number) { return this.db.all<any>('SELECT date, completed FROM completion_logs WHERE track_id=?', [trackId]).map((r) => ({ date: r.date, completed: !!r.completed })); }
+  private isSexualTrack(trackId: number): boolean { return this.getTrack(trackId).kind === 'sexual'; }
+  private sexualContributions(): OptionalContribution[] { return this.gamesState().contributions ?? []; }
+  private trackLogs(trackId: number) {
+    const rows = this.db.all<any>('SELECT date, completed FROM completion_logs WHERE track_id=?', [trackId]).map((r) => ({ date: r.date, completed: !!r.completed }));
+    if (!this.isSexualTrack(trackId)) return rows;
+    return [...rows, ...optionalPhaseLogs(this.sexualContributions())];
+  }
+  private categorySessionLogs(trackId: number, before?: string) {
+    const rows = this.db.all<any>('SELECT date, category, completed, not_comfortable FROM completion_logs WHERE track_id=?' + (before ? ' AND date<?' : ''), before ? [trackId, before] : [trackId])
+      .map((r) => ({ date: r.date, category: r.category ?? '', completed: !!r.completed, notComfortable: !!r.not_comfortable }));
+    if (!this.isSexualTrack(trackId)) return rows;
+    const extra = optionalCategoryLogs(this.sexualContributions()).filter((l) => !before || l.date < before);
+    const seen = new Set(rows.filter((r) => r.completed && r.category).map((r) => `${r.date}|${r.category}`));
+    for (const l of extra) {
+      const key = `${l.date}|${l.category}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(l);
+    }
+    return rows;
+  }
+
   evaluateTrack(trackId: number): PhaseEvaluation {
     const t = this.getTrack(trackId);
     const ev = evaluatePhase(t, this.trackLogs(trackId));
@@ -544,8 +614,84 @@ export class PhaseService {
     const alt = weekly.map((x) => x.entry).filter((e) => mins(e) > 0 && mins(e) <= budget).sort((a, b) => mins(b) - mins(a))[0] ?? null;
     return { entry: alt, planned, reason: alt ? `shorter session today to fit your daily time (instead of ${planned.name})` : 'skipped today: not enough daily time', week, budget };
   }
-  /** Fitness plan for Mon..Sun of the week containing `date` (saved plans for past days, the weekly plan otherwise). */
+
+  /** Auto-emit weekly_plan_completed and sexual_rest_rule_met_week from saved Today/Week data. Never calls getPlan. */
+  private syncWeekAchievementEvents(around = this.today(), weeksBack = 0) {
+    const { week: thisWeek, mon: thisMon } = weekSpan(around);
+    const startMon = addDays(thisMon, -7 * Math.max(0, weeksBack));
+    const today = this.today();
+    const games = this.gamesState();
+    let events = games.events ?? [];
+    let added = false;
+    const push = (event: string, week: string) => {
+      if (weekEventAlreadyEmitted(events, event, week)) return;
+      events = compactGameEvents([...events, { event, at: this.nowIso(), date: today, payload: { iso_week: week } }]);
+      added = true;
+    };
+    let mon = startMon;
+    while (mon <= thisMon) {
+      const { sun, week } = weekSpan(mon);
+      const items = this.plannedItemsInWeek(mon, sun);
+      if (weekPlanIsComplete(items)) push(WEEKLY_PLAN_COMPLETED, week);
+      const last = today < sun ? today : sun;
+      if (last >= mon) {
+        const rest = restDaysInWeek((d) => this.dateHasPacedSexualSession(d), mon, last);
+        if (rest >= MIN_REST_DAYS_PER_WEEK) push(SEXUAL_REST_RULE_MET_WEEK, week);
+      }
+      mon = addDays(mon, 7);
+    }
+    if (added) {
+      games.events = events;
+      this.setGamesState(games);
+    }
+  }
+
+  /** Saved day-plan entries in Mon..Sun, plus unsaved computed fitness sessions (read-only). */
+  private plannedItemsInWeek(mon: string, sun: string): PlannedWeekItem[] {
+    const rows = this.db.all<any>('SELECT track_id, date, entry_ids, checked FROM day_plans WHERE date>=? AND date<=?', [mon, sun]);
+    const items: PlannedWeekItem[] = [];
+    const savedFit = new Set<string>();
+    const fit = this.listTracks().find((t) => t.kind === 'fitness');
+    for (const r of rows) {
+      const ids = j(r.entry_ids, []) as number[];
+      const checked = new Set(j(r.checked, []) as number[]);
+      for (const id of ids) items.push({ date: r.date, trackId: r.track_id, entryId: id, checked: checked.has(id) });
+      if (fit && r.track_id === fit.id) savedFit.add(r.date);
+    }
+    if (fit) {
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(mon, i);
+        if (d > sun || savedFit.has(d)) continue;
+        const fs = this.fitnessSessionFor(d);
+        const mins = fs.entry?.data?.minutes ?? 0;
+        if (fs.entry && mins > 0) items.push({ date: d, trackId: fit.id, entryId: fs.entry.id, checked: false });
+      }
+    }
+    return items;
+  }
+
+  /** A paced sexual or game session on this date. Pelvic-floor-only (and other non-paced) days may still be rest. */
+  private dateHasPacedSexualSession(date: string): boolean {
+    const games = this.gamesState();
+    if ((games.events ?? []).some((e) => e.event === 'game_mode_session_logged' && e.date === date)) return true;
+    if ((games.contributions ?? []).some((c) => c.date === date)) return true;
+    const sex = this.listTracks().find((t) => t.kind === 'sexual');
+    if (!sex) return false;
+    const plan = this.db.get<any>('SELECT entry_ids, checked FROM day_plans WHERE track_id=? AND date=?', [sex.id, date]);
+    const log = this.db.get<any>('SELECT completed, category FROM completion_logs WHERE track_id=? AND date=?', [sex.id, date]);
+    const checked = j(plan?.checked, []) as number[];
+    const ids = checked.length ? checked : (log?.completed ? (j(plan?.entry_ids, []) as number[]) : []);
+    for (const id of ids) {
+      const data = j(this.db.get<any>('SELECT data FROM library_entries WHERE id=?', [id])?.data, {});
+      if (isPacedSexualEntry(data)) return true;
+    }
+    if (log?.completed && ids.length === 0) return isPacedSexualCategory(log.category);
+    return false;
+  }
+
+    /** Fitness plan for Mon..Sun of the week containing `date` (saved plans for past days, the weekly plan otherwise). */
   weekPlan(date = this.today()) {
+    this.syncWeekAchievementEvents(date, 0);
     const mon = addDays(date, -(isoWeekday(date) - 1));
     const fit = this.listTracks().find((x) => x.kind === 'fitness'); const sex = this.listTracks().find((x) => x.kind === 'sexual');
     return Array.from({ length: 7 }, (_, i) => {
@@ -924,6 +1070,7 @@ export class PhaseService {
     this.writePlan(trackId, date, p.entryIds.filter((x) => x !== entryId), p.checked.filter((x) => x !== entryId));
     if (this.getTrack(trackId).kind === 'sexual') this.syncPairing(date);
     if (this.getTrack(trackId).kind === 'nutrition') { this.markRemoved(trackId, date, entryId); this.topUpToFloor(trackId, date, [entryId]); }
+    this.syncWeekAchievementEvents(date, 0);
     this.changed();
     return { plan: this.getPlan(trackId, date), undo };
   }
@@ -960,6 +1107,7 @@ export class PhaseService {
     this.writePlan(trackId, date, p.entryIds.map((x) => (x === entryId ? id : x)), p.checked.filter((x) => x !== entryId), meta);
     if (t.kind === 'sexual') this.syncPairing(date);
     if (t.kind === 'nutrition') { this.markRemoved(trackId, date, entryId); this.topUpToFloor(trackId, date, [entryId]); }
+    this.syncWeekAchievementEvents(date, 0);
     this.changed();
     return { replacedWith: id, message: null, undo };
   }
@@ -985,6 +1133,7 @@ export class PhaseService {
     if (e?.data?.contentId) this.updateGateFlags(e, date, on);
     if (e?.data?.source === 'body-hair' && p.meta?.bodyHair?.[entryId]) this.bodyHairTicked(trackId, date, entryId, p.meta.bodyHair[entryId].areas, on);
     if (on && p.entryIds.every((id) => checked.includes(id))) this.logCompletion(trackId, date, { completed: true });
+    this.syncWeekAchievementEvents(date, 0);
     this.changed();
     return this.getPlan(trackId, date);
   }
@@ -1055,6 +1204,7 @@ export class PhaseService {
       for (const id of j(plan.entry_ids, []) as number[]) this.toggleCheck(trackId, date, id);
     }
     const evaluation = this.evaluateTrack(trackId);
+    this.syncWeekAchievementEvents(date, 0);
     this.changed();
     return { log: this.getLog(trackId, date), evaluation };
   }
@@ -1318,8 +1468,7 @@ export class PhaseService {
       })).map((e: any) => (whyCtx ? { ...e, why: this.whyFor(e, t.kind, plan, date, whyCtx) } : e));
       if (t.kind === 'sexual') {
         const ps = this.getProgressionSettings();
-        const lv = computeCategoryLevels(this.db.all<any>('SELECT date, category, completed, not_comfortable FROM completion_logs WHERE track_id=? AND date<?', [t.id, date])
-          .map((r) => ({ date: r.date, category: r.category ?? '', completed: !!r.completed, notComfortable: !!r.not_comfortable })), ps);
+        const lv = computeCategoryLevels(this.categorySessionLogs(t.id, date), ps);
         planEntries = planEntries.map((e) => { const st = lv.get(e.data.category); const level = st?.level ?? 1; return { ...e, progression: { minutes: scaledMinutes(e.data.minutes ?? 0, level, ps) } }; });
       }
       return { track: this.getTrack(t.id), evaluation, plan: { ...plan, entries: planEntries }, log: this.getLog(t.id, date) };
@@ -1332,6 +1481,7 @@ export class PhaseService {
     const net = netCalories(totals.kcal, burned);
     const inUse = new Map<number, any>();
     for (const t of out) for (const e of t.plan.entries as any[]) for (const i of e.requiredItems) inUse.set(i.id, i);
+    this.syncWeekAchievementEvents(date, 0);
     return {
       date, today: this.today(), tracks: out, timeline: this.scheduleFor(date, out),
       itemsInUse: [...inUse.values()],
@@ -1420,12 +1570,14 @@ export class PhaseService {
   // ---------------- weekly grid & streaks ----------------
   weekly(weeks = 8) {
     const today = this.today();
+    this.syncWeekAchievementEvents(today, Math.max(0, weeks - 1));
     // Start on Monday `weeks-1` weeks ago.
     const [y, m, d] = today.split('-').map(Number);
     const wd = (new Date(y, m - 1, d).getDay() + 6) % 7;
     const start = addDays(today, -wd - 7 * (weeks - 1));
     return this.listTracks().map((t) => {
       const done = this.db.all<any>('SELECT date FROM completion_logs WHERE track_id=? AND completed=1', [t.id]).map((r) => r.date as string);
+      if (t.kind === 'sexual') for (const l of optionalPhaseLogs(this.sexualContributions())) if (l.completed) done.push(l.date);
       const set = new Set(done);
       const grid: { date: string; done: boolean; future: boolean }[][] = [];
       for (let w = 0; w < weeks; w++) grid.push(Array.from({ length: 7 }, (_, i) => { const dd = addDays(start, w * 7 + i); return { date: dd, done: set.has(dd), future: dd > today }; }));

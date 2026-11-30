@@ -205,8 +205,19 @@ if (!lib) {
 // (NSIS setup/portable at the top, and win-unpacked/ too; the app-64.7z inside them), and gzip files. Up to 3 levels deep.
 // 7-Zip: 7z, 7zz, the default Windows install, then the 7za that electron-builder ships (7zip-bin).
 const bundled7za = (() => { try { return createRequire(path.join(root, 'package.json'))('7zip-bin').path7za; } catch { return null; } })();
+// Fallback if postinstall/prebuild did not run (a fresh npm ci can leave 7za mode 644).
+if (bundled7za && process.platform !== 'win32') {
+  try { fs.chmodSync(bundled7za, 0o755); } catch { /* missing or not writable; exec below reports EACCES */ }
+}
+let bundled7zaBlocked = false;
 const sevenZip = ['7z', '7zz', 'C:\\Program Files\\7-Zip\\7z.exe', bundled7za].filter(Boolean)
-  .find((c) => { try { execFileSync(c, ['i'], { stdio: 'ignore' }); return true; } catch { return false; } });
+  .find((c) => {
+    try { execFileSync(c, ['i'], { stdio: 'ignore' }); return true; }
+    catch (e) {
+      if (c === bundled7za && e && e.code === 'EACCES') bundled7zaBlocked = true;
+      return false;
+    }
+  });
 const tmps = []; let unpacked = 0; const plainExe = [];
 const releaseDir = path.join(root, 'release');
 const isReleaseExe = (f) => /\.exe$/i.test(f) && f.startsWith(releaseDir + path.sep);
@@ -249,5 +260,5 @@ if (values.length) for (const f of files) {
   if (found.length) { hits += found.length; hitFiles++; }
 }
 for (const t of tmps) fs.rmSync(t, { recursive: true, force: true });
-console.log(`check-private: ${values.length - skipped} library values checked (24-char pieces, any case, escaped and UTF-16 too) against ${files.length} files${unpacked ? ` incl. ${unpacked} unpacked archives/installers` : ''}; ${hits} hits${hitFiles ? ` in ${hitFiles} files` : ''}` + (skipped ? `; ${skipped} generic terms skipped` : '') + (allowedCount ? `; ${allowedCount} list items allowed by scripts/check-private-allow.txt` : '') + (srcFallback ? `; source walked on disk (no git): ${trackedList.length} files` : '') + (plainExe.length ? `; ${plainExe.length} .exe under release/ not an archive to 7-Zip, scanned raw` : '') + (sevenZip ? '' : '; 7-Zip not found') + (lib ? '' : ' (NO library file on this machine: only the generated-module check ran)'));
+console.log(`check-private: ${values.length - skipped} library values checked (24-char pieces, any case, escaped and UTF-16 too) against ${files.length} files${unpacked ? ` incl. ${unpacked} unpacked archives/installers` : ''}; ${hits} hits${hitFiles ? ` in ${hitFiles} files` : ''}` + (skipped ? `; ${skipped} generic terms skipped` : '') + (allowedCount ? `; ${allowedCount} list items allowed by scripts/check-private-allow.txt` : '') + (srcFallback ? `; source walked on disk (no git): ${trackedList.length} files` : '') + (plainExe.length ? `; ${plainExe.length} .exe under release/ not an archive to 7-Zip, scanned raw` : '') + (sevenZip ? '' : (bundled7zaBlocked ? '; bundled 7za not executable' : '; 7-Zip not found')) + (lib ? '' : ' (NO library file on this machine: only the generated-module check ran)'));
 process.exitCode = fail ? 1 : 0; // not process.exit(): it can hang in Node 24 when output goes to a file

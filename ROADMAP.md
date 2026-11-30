@@ -33,7 +33,7 @@ Everything listed here has been checked on Linux. That means unit tests (142 pas
 - Body log (weight, measurements, photos) and History.
 - **Redesign:**
   - Themes: Crimson (default), Rose, Lilac and Night.
-- **Games tab** (sexual track only): Library → Sexual → Games, shown by default, hidden from Settings. Modes stay off and unscheduled and never appear on Today. BPM player (Web Audio, mute, visual-only pulse, tap tempo), hold stopwatch with personal best, six modes with 7 levels, and local achievement chips and events.
+- **Games tab** (sexual track only): Library → Sexual → Games, shown by default, hidden from Settings. Modes stay off and unscheduled and never appear on Today. A completed optional session can feed a sexual-track completion day and category progress, within the two-days-per-week and one-third-of-threshold caps, and never becomes required. BPM player (Web Audio, mute, visual-only pulse, tap tempo, runs until you stop, Keep the Beat per-beat window), hold stopwatch with personal best, mandatory rest between holds, and the game-modes stop rule, six modes with 7 levels, and local achievement chips and events. Today/Week auto-emit weekly_plan_completed and sexual_rest_rule_met_week from existing plan and session data.
   - Bundled Fraunces and DM Sans fonts.
   - Grain, gradients, pills, track icons and colours, micro-animations.
   - Personalised header, illustrated empty states.

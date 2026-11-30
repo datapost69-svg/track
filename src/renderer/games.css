@@ -15,10 +15,10 @@
 .sec-h svg { width: 26px; height: 24px; flex: none; color: var(--pulse, #ff5c86); }
 .sec-rule { width: 56px; height: 4px; border-radius: 4px; background: var(--accent); margin: 10px 0 8px; }
 .tile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.gframe { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 14px; border-radius: 22px; border: 0; background: var(--frame); color: var(--frame-ink); text-align: left; cursor: pointer; box-shadow: var(--shadow); font: inherit; transition: transform .15s; }
+.gframe { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 8px; padding: 10px 10px 14px; border-radius: 22px; border: 0; background: var(--frame); color: var(--frame-ink); text-align: left; cursor: pointer; box-shadow: var(--shadow); font: inherit; transition: transform .15s; }
 .gframe:hover { transform: translateY(-2px); background: var(--frame); }
 .gframe:focus-visible, .gframe.on { outline: 3px solid var(--text); outline-offset: 3px; }
-.gtile { position: relative; display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--art) center / cover no-repeat, #1a0409; }
+.gtile { position: relative; display: block; width: 100%; min-width: 8rem; min-height: 8rem; aspect-ratio: 1; box-sizing: border-box; flex: 0 0 auto; border-radius: 16px; overflow: hidden; background: var(--art) center / cover no-repeat, #1a0409; }
 .gtile::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(15, 2, 6, .7) 70%, rgba(15, 2, 6, .95) 100%); }
 .gtile .gname { position: absolute; left: 16px; bottom: 14px; right: 96px; font: 700 30px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--tile-title); }
 .gtile .zcode { position: absolute; right: 12px; bottom: 12px; font: 600 26px/1 var(--display); letter-spacing: .03em; padding: 6px 11px 5px; border-radius: 10px; background: var(--badge-bg, #fbeedd); color: var(--badge-ink, #5a0f22); }
@@ -119,3 +119,6 @@
 .daily-blocks li.done { color: var(--muted); text-decoration: line-through; }
 .daily-blocks li.now { font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.stop-rule { color: var(--text); margin: 8px 0; }
+.rest-cd { text-align: center; font-variant-numeric: tabular-nums; }

@@ -1,5 +1,6 @@
 /** Optional game modes inside the sexual track. Off and unscheduled by default; never shown on Today. */
 import type { ContentBundle } from './content/parse';
+import { isIsoDate } from './dates';
 
 export type GameModeId = 'z1' | 'z2' | 'z3' | 'z4' | 'z5' | 'z6';
 export const GAME_CONTENT_IDS: Record<GameModeId, string> = {
@@ -45,29 +46,128 @@ export function clampBpm(bpm: number, range: { min_bpm: number; max_bpm: number 
   return Math.min(range.max_bpm, Math.max(range.min_bpm, Math.round(bpm)));
 }
 
-/** Average the last 8 tap intervals. A gap over 2s starts a new series. Two taps produce a value; it is only offered once there are 3 or more taps. */
-export function tapTempo(tapsMs: number[], gapMs = 2000): { bpm: number | null; taps: number; offered: boolean } {
-  const t = [...tapsMs].sort((a, b) => a - b);
-  let series = t;
-  if (t.length >= 2) {
-    let start = 0;
-    for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > gapMs) start = i;
-    series = t.slice(start);
+/** Half-width of the Keep the Beat window, in ms (the full window is `fraction` of one beat, centred on the beat). */
+export function onPaceWindowMs(periodMs: number, fraction: number): number {
+  const p = Number.isFinite(periodMs) ? Math.max(0, periodMs) : 0;
+  const f = Number.isFinite(fraction) ? Math.max(0, fraction) : 0;
+  return (f * p) / 2;
+}
+
+export function isHitOnPace(hitAt: number, beatAt: number, periodMs: number, windowFraction: number): boolean {
+  return Math.abs(hitAt - beatAt) <= onPaceWindowMs(periodMs, windowFraction);
+}
+
+/** Index of the nearest unclaimed beat whose window covers the hit, or -1. */
+export function claimOnPaceBeat(hitAt: number, beatAts: number[], periodMs: number, windowFraction: number, claimed: Iterable<number> = []): number {
+  const taken = new Set(claimed);
+  let best = -1;
+  let bestDist = Infinity;
+  for (let i = 0; i < beatAts.length; i++) {
+    if (taken.has(i)) continue;
+    if (!isHitOnPace(hitAt, beatAts[i], periodMs, windowFraction)) continue;
+    const dist = Math.abs(hitAt - beatAts[i]);
+    if (dist < bestDist) { bestDist = dist; best = i; }
+  }
+  return best;
+}
+
+export function roundCompletedAtPace(onPaceBeats: number, beatsPerRound: number, rate: number): boolean {
+  if (!(beatsPerRound > 0) || !Number.isFinite(onPaceBeats) || !Number.isFinite(rate)) return false;
+  return onPaceBeats / beatsPerRound >= Math.max(0, rate);
+}
+
+/** bpm.tap_tempo: average the last N taps (default 6, min 4, max 8). */
+export const TAP_AVG_DEFAULT = 6;
+export const TAP_AVG_MIN = 4;
+export const TAP_AVG_MAX = 8;
+export const TAP_RESTART_MULTIPLE = 3;
+export const TAP_OUTLIER_HIGH = 1.5;
+export const TAP_OUTLIER_LOW = 0.67;
+
+export function clampTapWindow(n?: number): number {
+  const v = Number.isFinite(n as number) ? Math.round(n as number) : TAP_AVG_DEFAULT;
+  return Math.min(TAP_AVG_MAX, Math.max(TAP_AVG_MIN, v));
+}
+
+function medianMs(values: number[]): number {
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/** Average the last 6 taps (configurable 4–8). Restart after a pause over 3× the current average interval; drop intervals outside 1.5× or 0.67× the median. */
+export function tapTempo(tapsMs: number[], opts?: { averageLastTaps?: number }): { bpm: number | null; taps: number; offered: boolean } {
+  const window = clampTapWindow(opts?.averageLastTaps);
+  const times = [...tapsMs].filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  const series: number[] = [];
+  for (const t of times) {
+    if (series.length >= 2) {
+      const iv: number[] = [];
+      for (let i = 1; i < series.length; i++) iv.push(series[i] - series[i - 1]);
+      const avg = iv.reduce((a, b) => a + b, 0) / iv.length;
+      if (avg > 0 && t - series[series.length - 1] > TAP_RESTART_MULTIPLE * avg) series.length = 0;
+    }
+    series.push(t);
   }
   const taps = series.length;
-  if (taps < 2) return { bpm: null, taps, offered: false };
-  const last = series.slice(Math.max(0, series.length - 8));
+  if (taps < TAP_AVG_MIN) return { bpm: null, taps, offered: false };
+  const last = series.slice(Math.max(0, series.length - window));
   const intervals: number[] = [];
   for (let i = 1; i < last.length; i++) intervals.push(last[i] - last[i - 1]);
-  const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-  const bpm = mean > 0 ? 60000 / mean : null;
-  return { bpm: bpm == null ? null : Math.round(bpm), taps, offered: taps >= 3 && bpm != null };
+  const mid = medianMs(intervals);
+  if (!(mid > 0)) return { bpm: null, taps, offered: false };
+  const kept = intervals.filter((d) => d <= TAP_OUTLIER_HIGH * mid && d >= TAP_OUTLIER_LOW * mid);
+  if (!kept.length) return { bpm: null, taps, offered: false };
+  const mean = kept.reduce((a, b) => a + b, 0) / kept.length;
+  const bpm = mean > 0 ? Math.round(60_000 / mean) : null;
+  return { bpm, taps, offered: bpm != null };
 }
 
 export function maxHoldTarget(best: number | null, cap: number, increment: number): number {
   const raw = best == null ? increment : best + increment;
   return Math.min(cap, Math.round(raw * 10) / 10);
 }
+
+/** Per-hold cap, also limited by any remaining session total cap. */
+export function holdLimitS(opts: { capS: number; sessionTotalCapS?: number | null; sessionHeldS?: number }): number {
+  const per = Math.max(0, Number(opts.capS) || 0);
+  if (opts.sessionTotalCapS == null || !Number.isFinite(opts.sessionTotalCapS)) return per;
+  const remain = Math.max(0, opts.sessionTotalCapS - Math.max(0, opts.sessionHeldS ?? 0));
+  return Math.min(per, remain);
+}
+
+export function clampHoldElapsed(elapsed: number, limit: number): { seconds: number; hitCap: boolean } {
+  const n = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  const cap = Math.max(0, Number(limit) || 0);
+  if (n >= cap) return { seconds: cap, hitCap: cap > 0 || n > 0 };
+  return { seconds: n, hitCap: false };
+}
+
+export function canStartHold(attempt: number, attemptsMax: number, limitS: number): boolean {
+  return attempt >= 1 && attempt <= attemptsMax && limitS > 0;
+}
+
+/** Upper bound for a holdS value saved for this mode at this level (single-hold modes use hold_cap_s; session totals use the session cap). */
+export function savedHoldCap(mode: GameModeId, row: any | null): number {
+  const hold = Number(row?.hold_cap_s);
+  const total = Number(row?.session_hold_total_cap_s);
+  if (mode === 'z2' || mode === 'z6') return Number.isFinite(total) ? total : (Number.isFinite(hold) ? hold : 0);
+  return Number.isFinite(hold) ? hold : (Number.isFinite(total) ? total : 0);
+}
+
+/** Calm-nose-breath rate used for the mandatory rest between holds (same 6/min as the timer cool-down conversion). */
+export const REST_BREATHS_PER_MIN = 6;
+
+export function restAfterHoldS(lastHoldS: number, minRestBreaths: number, breathsPerMin = REST_BREATHS_PER_MIN): number {
+  const breathS = 60 / Math.max(1, breathsPerMin);
+  return Math.max(Math.max(0, lastHoldS), Math.max(0, minRestBreaths) * breathS);
+}
+
+export function gameStopRule(bundle: ContentBundle): string {
+  const note = modeDef(bundle, 'z1')?.safety?.note;
+  return typeof note === 'string' ? note : '';
+}
+
 
 export function sessionLevel(baseLevel: number, stepBackNext: boolean): number {
   const n = Math.max(1, Math.min(7, Math.round(baseLevel) || 1));
@@ -88,6 +188,8 @@ export interface GameSession {
   allRounds?: boolean;
   cleared?: boolean;
   holdS?: number;
+  /** Completed rounds in this session (a user stop after >= 1 full round still counts as an optional completion). */
+  fullRounds?: number;
   /** When true, the session is practice and does not change progress or events. */
   practice?: boolean;
 }
@@ -112,12 +214,13 @@ export interface GameEvent {
 
 export interface GamesState {
   modes: Record<GameModeId, ModeProgress>;
-  bests: Partial<Record<GameModeId, { best_hold_s: number; set_at: string; history: number[] }>>;
+  bests: Partial<Record<GameModeId, { best_hold_s?: number; best_total_s?: number; set_at: string; history: number[] }>>;
   muted: boolean;
   visualOnly: boolean;
   events: GameEvent[];
   streak: { current: number; best: number; lastWeek: string | null; graceWeeks: string[] };
   lastSessionDate: string | null;
+  contributions: OptionalContribution[];
 }
 
 export function blankModeProgress(): ModeProgress {
@@ -133,6 +236,7 @@ export function defaultGamesState(): GamesState {
     events: [],
     streak: { current: 0, best: 0, lastWeek: null, graceWeeks: [] },
     lastSessionDate: null,
+    contributions: [],
   };
 }
 
@@ -191,18 +295,27 @@ export function applySession(state: GamesState, session: GameSession, nowIso = s
     stopped_for_safety: !!session.safetyStop,
   });
 
-  const prevBest = next.bests[session.mode]?.best_hold_s;
-  if (session.holdS != null && !session.safetyStop && (prevBest == null || session.holdS > prevBest)) {
-    const rec = next.bests[session.mode] ?? { best_hold_s: session.holdS, set_at: nowIso, history: [] };
-    rec.history = [...(rec.history ?? []), session.holdS].slice(-8);
-    rec.best_hold_s = session.holdS;
-    rec.set_at = nowIso;
-    next.bests[session.mode] = rec;
-    emit('personal_best_set', { mode: GAME_CONTENT_IDS[session.mode], best_hold_s: session.holdS });
-  } else if (session.holdS != null && !session.safetyStop) {
-    const rec = next.bests[session.mode] ?? { best_hold_s: prevBest ?? session.holdS, set_at: nowIso, history: [] };
-    rec.history = [...(rec.history ?? []), session.holdS].slice(-8);
-    next.bests[session.mode] = rec;
+  if (session.holdS != null && !session.safetyStop) {
+    if (session.mode === 'z4') {
+      const prevBest = next.bests.z4?.best_hold_s;
+      const rec = next.bests.z4 ?? { set_at: nowIso, history: [] };
+      rec.history = [...(rec.history ?? []), session.holdS].slice(-8);
+      if (prevBest == null || session.holdS > prevBest) {
+        rec.best_hold_s = session.holdS;
+        rec.set_at = nowIso;
+        emit('personal_best_set', { mode: GAME_CONTENT_IDS.z4, best_hold_s: session.holdS });
+      }
+      next.bests.z4 = rec;
+    } else if (session.mode === 'z2') {
+      const prevTotal = next.bests.z2?.best_total_s;
+      const rec = next.bests.z2 ?? { set_at: nowIso, history: [] };
+      rec.history = [...(rec.history ?? []), session.holdS].slice(-8);
+      if (prevTotal == null || session.holdS > prevTotal) {
+        rec.best_total_s = session.holdS;
+        rec.set_at = nowIso;
+      }
+      next.bests.z2 = rec;
+    }
   }
 
   if (isQualifying(session) && !mode.qualifyingDates.includes(session.date)) {
@@ -247,6 +360,7 @@ export function applySession(state: GamesState, session: GameSession, nowIso = s
   }
   if (next.streak.current > next.streak.best) next.streak.best = next.streak.current;
 
+  next.events = compactGameEvents(next.events);
   return { state: next, events: ev };
 }
 
@@ -254,10 +368,21 @@ function weekParts(w: string): [number, number] {
   const [y, n] = w.split('-W').map(Number);
   return [y, n];
 }
-function weekDistance(a: string, b: string): number {
-  const [ay, aw] = weekParts(a);
-  const [by, bw] = weekParts(b);
-  return (by - ay) * 52 + (bw - aw);
+/** Monday of an ISO week (YYYY-Www), in UTC. */
+export function isoWeekMonday(week: string): string {
+  const [year, wn] = weekParts(week);
+  const jan4 = Date.UTC(year, 0, 4);
+  const jan4Day = new Date(jan4).getUTCDay() || 7;
+  const week1Mon = jan4 - (jan4Day - 1) * 86400000;
+  const mon = week1Mon + (wn - 1) * 7 * 86400000;
+  const d = new Date(mon);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/** Whole weeks between two ISO week ids, from the days between their Mondays (not year*52 + week). */
+export function weekDistance(a: string, b: string): number {
+  return daysBetween(isoWeekMonday(a), isoWeekMonday(b)) / 7;
 }
 function adjacentWeek(prev: string, cur: string): boolean {
   return weekDistance(prev, cur) === 1;
@@ -307,7 +432,7 @@ export function recentAchievementChips(state: GamesState, nowYear = new Date().g
   };
   for (const e of [...state.events].reverse()) {
     if (out.length >= 3) break;
-    if (e.event === 'personal_best_set' && !seen.has('pb')) {
+    if (e.event === 'personal_best_set' && e.payload?.mode === GAME_CONTENT_IDS.z4 && !seen.has('pb')) {
       const s = Number(e.payload?.best_hold_s);
       out.push({ id: e.at + 'pb', text: `Max Hold best ${s} s · ${fmt(e.date)}`, at: e.at });
       seen.add('pb');
@@ -404,6 +529,83 @@ export function criteriaMetFor(mode: GameModeId, d: SessionMeasures): boolean {
   return false;
 }
 
+export function bpmRangeForRow(row: any | null): { min_bpm: number; max_bpm: number } | null {
+  const min = Number(row?.bpm?.min_bpm ?? row?.min_bpm);
+  const max = Number(row?.bpm?.max_bpm ?? row?.max_bpm);
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+  return { min_bpm: min, max_bpm: max };
+}
+
+export function sanitizeGameLevel(level: unknown): number {
+  const n = typeof level === 'number' ? level : Number(level);
+  if (!Number.isInteger(n) || n < 1 || n > 7) throw new Error('level must be an integer from 1 to 7');
+  return n;
+}
+
+export function sanitizeGameDate(date: unknown, today: string): string {
+  if (date == null || date === '') return today;
+  if (!isIsoDate(date) || date > today) throw new Error('date must be a real YYYY-MM-DD on or before today');
+  return date;
+}
+
+export function sanitizeHoldS(holdS: unknown, cap: number): number | undefined {
+  if (holdS == null || holdS === '') return undefined;
+  const n = typeof holdS === 'number' ? holdS : Number(holdS);
+  const limit = Number.isFinite(cap) ? cap : 0;
+  if (!Number.isFinite(n) || n < 0 || n > limit) throw new Error(`hold time must be a finite number from 0 to ${limit} seconds`);
+  return n;
+}
+
+export function sanitizeLastBpm(bpm: unknown, range: { min_bpm: number; max_bpm: number } | null): number | null | undefined {
+  if (bpm === undefined) return undefined;
+  if (bpm === null || bpm === '') return null;
+  const n = typeof bpm === 'number' ? bpm : Number(bpm);
+  const bounds = range ? ` from ${range.min_bpm} to ${range.max_bpm}` : '';
+  if (!Number.isFinite(n)) throw new Error(`last BPM must be a finite number${bounds}`);
+  if (range && (n < range.min_bpm || n > range.max_bpm)) throw new Error(`last BPM must be a finite number${bounds}`);
+  return n;
+}
+
+export interface GameRoundMeasuresInput extends SessionMeasures {
+  fullRounds?: number;
+  holdS?: number;
+  safetyStop?: boolean;
+  attempts?: number[];
+  reps?: number;
+  floorsCompleted?: number;
+  blocksCompleted?: number;
+  newPb?: boolean;
+  measures?: SessionMeasures;
+}
+
+/** Build the measures used by criteriaMetFor from the saved round and the level row. The screen's criteriaMet flag is not used. */
+export function measuresFromRound(mode: GameModeId, row: any | null, input: GameRoundMeasuresInput, bestHold: number | null): SessionMeasures {
+  const src = input.measures ?? {};
+  const safetyStop = !!input.safetyStop || !!src.safetyStop;
+  const holdS = src.holdTotalS ?? input.holdS;
+  const attempts = src.attempts ?? input.attempts;
+  const computedPb = mode === 'z4' && holdS != null && !safetyStop && (bestHold == null || holdS > bestHold);
+  const cap = Number(row?.hold_cap_s);
+  const inc = row?.max_pb_increment_s ?? 2;
+  return {
+    roundsCompletedAtPace: src.roundsCompletedAtPace ?? input.fullRounds,
+    roundsTarget: src.roundsTarget ?? row?.rounds_target,
+    holdTotalS: holdS,
+    targetTotalS: src.targetTotalS ?? row?.target_total_s,
+    safetyStop,
+    reps: src.reps ?? input.reps,
+    targetReps: src.targetReps ?? row?.target_reps,
+    attempts,
+    targetHoldS: src.targetHoldS ?? (mode === 'z4' && Number.isFinite(cap) ? maxHoldTarget(bestHold, cap, inc) : undefined),
+    newPb: src.newPb ?? input.newPb ?? computedPb,
+    floorsCompleted: src.floorsCompleted ?? input.floorsCompleted,
+    floors: src.floors ?? row?.floors ?? (Array.isArray(row?.floor_holds_s) ? row.floor_holds_s.length : undefined),
+    blocksCompleted: src.blocksCompleted ?? input.blocksCompleted,
+    blocks: src.blocks ?? 4,
+  };
+}
+
+
 export interface GameModeSnap {
   id: GameModeId;
   contentId: string;
@@ -433,6 +635,34 @@ export interface GamesSnapshot {
   streak: GamesState['streak'] & { paused: boolean };
   today: string;
   safetyNotesAcknowledged: boolean;
+  stopRule: string;
+}
+
+
+/** Keep the newest N events, plus anchors so personal bests, safety acknowledgement, and first-per-mode logs survive. */
+export const GAME_EVENT_LOG_CAP = 80;
+export const GAME_EVENT_ANCHORS = [
+  'personal_best_set',
+  'safety_notes_acknowledged',
+  'returned_after_gap',
+  'weekly_plan_completed',
+  'sexual_rest_rule_met_week',
+] as const;
+
+export function compactGameEvents(events: GameEvent[], keepNewest = GAME_EVENT_LOG_CAP): GameEvent[] {
+  if (events.length <= keepNewest) return events;
+  const anchors = new Set<string>(GAME_EVENT_ANCHORS);
+  const newest = events.slice(-keepNewest);
+  const keep = new Set(newest);
+  const seenMode = new Set<string>();
+  for (const e of events) {
+    if (anchors.has(e.event)) keep.add(e);
+    if (e.event === 'game_mode_session_logged') {
+      const m = String(e.payload?.mode ?? '');
+      if (m && !seenMode.has(m)) { seenMode.add(m); keep.add(e); }
+    }
+  }
+  return events.filter((e) => keep.has(e));
 }
 
 export function mergeGamesState(raw: any): GamesState {
@@ -448,9 +678,10 @@ export function mergeGamesState(raw: any): GamesState {
     bests: raw.bests && typeof raw.bests === 'object' ? raw.bests : {},
     muted: !!raw.muted,
     visualOnly: !!raw.visualOnly,
-    events: Array.isArray(raw.events) ? raw.events : [],
+    events: compactGameEvents(Array.isArray(raw.events) ? raw.events : []),
     streak: { current: 0, best: 0, lastWeek: null, graceWeeks: [], ...(raw.streak ?? {}) },
     lastSessionDate: raw.lastSessionDate ?? null,
+    contributions: Array.isArray(raw.contributions) ? raw.contributions : [],
   };
 }
 
@@ -491,5 +722,88 @@ export function buildGamesSnapshot(bundle: ContentBundle, state: GamesState, tod
     streak: { ...state.streak, paused },
     today,
     safetyNotesAcknowledged: state.events.some((e) => e.event === 'safety_notes_acknowledged'),
+    stopRule: gameStopRule(bundle),
   };
+}
+
+/** Caps from gm.progression_contribution: at most 2 optional phase days per ISO week, and never more than 1/3 of the current phase threshold. */
+export const OPTIONAL_PHASE_DAYS_PER_WEEK = 2;
+export function optionalPhaseDayCap(threshold: number): number {
+  return Math.floor(Math.max(0, Number(threshold) || 0) / 3);
+}
+
+export interface OptionalContribution {
+  date: string;
+  category: string | null;
+  phaseDay: boolean;
+  categoryDay: boolean;
+  notComfortable: boolean;
+  safetyStop: boolean;
+}
+
+export function sessionCountsAsOptionalCompletion(s: { cleared?: boolean; allRounds?: boolean; criteriaMet?: boolean; fullRounds?: number }): boolean {
+  return !!s.cleared || !!s.allRounds || !!s.criteriaMet || (s.fullRounds ?? 0) >= 1;
+}
+
+export function categoryKeyForMode(bundle: ContentBundle, id: GameModeId): string | null {
+  const keys = modeDef(bundle, id)?.library_category_keys;
+  if (!Array.isArray(keys) || !keys.length) return null;
+  // Exact, case-sensitive category keys only.
+  return typeof keys[0] === 'string' ? keys[0] : null;
+}
+
+export function planOptionalContribution(
+  session: Pick<GameSession, 'date'> & Partial<GameSession>,
+  ctx: {
+    existingRealCompletion: boolean;
+    existingCategoriesOnDay: string[];
+    optionalPhaseDaysInWeek: number;
+    optionalPhaseDaysInPhase: number;
+    phaseThreshold: number;
+    category: string | null;
+  },
+): OptionalContribution | null {
+  if (session.practice) return null;
+  const flags = !!session.safetyStop || !!session.notComfortable || (session.comfort ?? 5) <= 2;
+  const completed = sessionCountsAsOptionalCompletion(session);
+  if (!completed && !flags) return null;
+  const category = ctx.category && ctx.category.length ? ctx.category : null;
+  const alreadyCat = !!(category && ctx.existingCategoriesOnDay.some((c) => matchCategoryKey(c, category)));
+  // Phase days: a clear or a stop after >= 1 full round, if this date is not already a real completion, within caps.
+  let phaseDay = false;
+  if (completed && !ctx.existingRealCompletion) {
+    const weekOk = ctx.optionalPhaseDaysInWeek < OPTIONAL_PHASE_DAYS_PER_WEEK;
+    const phaseOk = ctx.optionalPhaseDaysInPhase < optionalPhaseDayCap(ctx.phaseThreshold);
+    phaseDay = weekOk && phaseOk;
+  }
+  const categoryDay = !!(category && completed && !alreadyCat);
+  if (!phaseDay && !categoryDay && !flags) return null;
+  return {
+    date: session.date,
+    category: categoryDay || flags ? category : null,
+    phaseDay,
+    categoryDay,
+    notComfortable: flags,
+    safetyStop: !!session.safetyStop,
+  };
+}
+
+/** Sexual-track phase days from optional sessions (real completion days already counted separately). */
+export function optionalPhaseLogs(contributions: OptionalContribution[]): { date: string; completed: boolean }[] {
+  return contributions.filter((c) => c.phaseDay).map((c) => ({ date: c.date, completed: true }));
+}
+
+/** Category progress / recentFlags rows from optional sessions, at most one per category per day. */
+export function optionalCategoryLogs(contributions: OptionalContribution[]): { date: string; category: string; completed: boolean; notComfortable: boolean }[] {
+  const out: { date: string; category: string; completed: boolean; notComfortable: boolean }[] = [];
+  const seen = new Set<string>();
+  for (const c of contributions) {
+    if (!c.category) continue;
+    if (!c.categoryDay && !c.notComfortable) continue;
+    const key = `${c.date}|${c.category}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ date: c.date, category: c.category, completed: true, notComfortable: c.notComfortable });
+  }
+  return out;
 }

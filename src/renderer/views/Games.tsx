@@ -92,17 +92,20 @@ export function GamesView() {
 }
 
 function SafetyAck({ snap, onDone }: { snap: any; onDone: () => void }) {
-  if (!snap || snap.safetyNotesAcknowledged) return null;
+  const rule = snap?.stopRule;
+  if (!rule) return null;
   return (
-    <p className="small muted safety-ack">
-      Safety notes live on the Library entries that include them.{' '}
-      <button type="button" className="linkish" onClick={() => call('acknowledgeSafetyNotes').then(onDone)}>Noted</button>
+    <p className="small stop-rule safety-ack">
+      {rule}
+      {!snap.safetyNotesAcknowledged && (
+        <>{' '}<button type="button" className="linkish" onClick={() => call('acknowledgeSafetyNotes').then(onDone)}>Noted</button></>
+      )}
     </p>
   );
 }
 
 function ModePanel({ mode, snap, onChange }: { mode: any; snap: any; onChange: () => void }) {
-  const [log, setLog] = useState<null | { criteriaMet: boolean; allRounds?: boolean; holdS?: number; safetyStop?: boolean }>(null);
+  const [log, setLog] = useState<null | { criteriaMet?: boolean; allRounds?: boolean; holdS?: number; safetyStop?: boolean; fullRounds?: number; attempts?: number[]; reps?: number; floorsCompleted?: number; blocksCompleted?: number; newPb?: boolean }>(null);
   const [comfort, setComfort] = useState<Comfort>(5);
   const [safety, setSafety] = useState(false);
   const [badDay, setBadDay] = useState(false);
@@ -113,7 +116,7 @@ function ModePanel({ mode, snap, onChange }: { mode: any; snap: any; onChange: (
   const setBpm = (n: number) => call('setGamePrefs', { mode: mode.id, lastBpm: n }).then(onChange);
   const setPrefs = (p: { muted?: boolean; visualOnly?: boolean }) => call('setGamePrefs', p).then(onChange);
 
-  const offerLog = (r: { criteriaMet: boolean; allRounds?: boolean; holdS?: number; safetyStop?: boolean }) => {
+  const offerLog = (r: { criteriaMet?: boolean; allRounds?: boolean; holdS?: number; safetyStop?: boolean; fullRounds?: number; attempts?: number[]; reps?: number; floorsCompleted?: number; blocksCompleted?: number; newPb?: boolean }) => {
     setLog({ ...r, safetyStop: !!r.safetyStop });
     setSafety(!!r.safetyStop);
   };
@@ -121,9 +124,10 @@ function ModePanel({ mode, snap, onChange }: { mode: any; snap: any; onChange: (
   const save = () => {
     if (!log) return;
     call('saveGameRound', {
-      mode: mode.id, level, criteriaMet: log.criteriaMet, comfort, safetyStop: safety || !!log.safetyStop,
-      badDay, notComfortable: comfort <= 2, allRounds: !!log.allRounds, cleared: log.criteriaMet, holdS: log.holdS,
-      practice: !mode.enabled, lastBpm: bpm,
+      mode: mode.id, level, comfort, safetyStop: safety || !!log.safetyStop,
+      badDay, notComfortable: comfort <= 2, allRounds: !!log.allRounds, holdS: log.holdS,
+      practice: !mode.enabled, lastBpm: bpm, fullRounds: log.fullRounds,
+      attempts: log.attempts, reps: log.reps, floorsCompleted: log.floorsCompleted, blocksCompleted: log.blocksCompleted, newPb: log.newPb,
     }).then(() => { setLog(null); onChange(); });
   };
 
@@ -145,12 +149,14 @@ function ModePanel({ mode, snap, onChange }: { mode: any; snap: any; onChange: (
 
       {mode.id === 'z1' && (
         <BpmPlayer
+          stopRule={snap?.stopRule ?? ""}
           badge={mode.badge} title={mode.name} level={level} bpm={bpm}
           minBpm={range.min_bpm} maxBpm={range.max_bpm}
           roundsTarget={row.rounds_target ?? 2} beatsPerRound={row.beats_per_round ?? 16}
+          onPaceWindowBeatFraction={row.on_pace_window_beat_fraction} roundAtPaceRate={row.round_at_pace_rate}
           muted={!!snap?.muted} visualOnly={!!snap?.visualOnly}
           onBpm={setBpm} onPrefs={setPrefs}
-          onFinished={(r) => offerLog({ criteriaMet: criteriaMetFor('z1', { roundsCompletedAtPace: r.roundsCompletedAtPace, roundsTarget: row.rounds_target ?? 2 }), allRounds: r.roundsCompletedAtPace >= (row.rounds_target ?? 2) })}
+          onFinished={(r) => offerLog({ criteriaMet: criteriaMetFor('z1', { roundsCompletedAtPace: r.roundsCompletedAtPace, roundsTarget: row.rounds_target ?? 2 }), allRounds: r.roundsCompletedAtPace >= (row.rounds_target ?? 2), fullRounds: r.roundsCompletedAtPace })}
         />
       )}
       {mode.id === 'z2' && (
@@ -196,7 +202,7 @@ function ModePanel({ mode, snap, onChange }: { mode: any; snap: any; onChange: (
   );
 }
 
-function MaxHoldPanel({ mode, level, onLog }: { mode: any; level: number; snap?: any; onLog: (r: any) => void }) {
+function MaxHoldPanel({ mode, level, snap, onLog }: { mode: any; level: number; snap?: any; onLog: (r: any) => void }) {
   const row = mode.row ?? {};
   const [bestS, setBestS] = useState<number | null>(mode.best ?? null);
   const [hist, setHist] = useState<number[]>([]);
@@ -207,10 +213,13 @@ function MaxHoldPanel({ mode, level, onLog }: { mode: any; level: number; snap?:
   const target = maxHoldTarget(storedBest, cap, inc);
   return (
     <HoldTimer
+        stopRule={snap?.stopRule ?? ""}
       badge={mode.badge} title={mode.name} level={level}
       attemptsMax={row.attempts ?? 3} leadInS={row.lead_in_s ?? 3}
-      capS={cap} targetS={target} bestS={storedBest ?? bestS} history={hist}
-      restBreaths={row.min_rest_breaths}
+      capS={cap}
+      sessionTotalCapS={row.session_hold_total_cap_s}
+      targetS={target} bestS={storedBest ?? bestS} history={hist}
+      restBreaths={row.min_rest_breaths} minRestBreaths={row.min_rest_breaths}
       onSession={(r) => {
         const newPb = !r.safetyStop && r.attempts.some((s) => storedBest == null || s > (storedBest ?? 0));
         const holdS = r.attempts.length ? Math.max(...r.attempts) : undefined;
@@ -220,7 +229,7 @@ function MaxHoldPanel({ mode, level, onLog }: { mode: any; level: number; snap?:
         }
         onLog({
           criteriaMet: criteriaMetFor('z4', { attempts: r.attempts, targetHoldS: target, newPb, safetyStop: r.safetyStop }),
-          holdS,
+          holdS, attempts: r.attempts, newPb,
           safetyStop: r.safetyStop,
           allRounds: r.attempts.length >= (row.attempts ?? 3),
         });
@@ -241,11 +250,14 @@ function HoldTotal({ mode, level, snap, onLog }: { mode: any; level: number; bpm
         <div className="small">Remaining of {target} s target: <b>{remain} s</b></div>
       </div>
       <HoldTimer
-        key={held}
+        stopRule={snap?.stopRule ?? ""}
         badge={mode.badge} title={mode.name} level={level}
         attemptsMax={row.max_holds ?? 5} leadInS={row.lead_in_s ?? 3}
-        capS={row.hold_cap_s ?? 5} targetS={remain} bestS={null} history={hist}
-        restBreaths={row.min_rest_breaths}
+        capS={row.hold_cap_s ?? 5}
+        sessionTotalCapS={row.session_hold_total_cap_s}
+        sessionHeldS={held}
+        targetS={remain} bestS={null} history={hist}
+        restBreaths={row.min_rest_breaths} minRestBreaths={row.min_rest_breaths}
         onAttempt={(r) => {
           if (r.safetyStop) { onLog({ criteriaMet: false, safetyStop: true, holdS: held }); return; }
           if (r.seconds > 0) {
@@ -267,11 +279,12 @@ function RepCount({ mode, level, bpm, range, snap, onBpm, onPrefs, onLog }: any)
   const add = () => {
     const n = reps + 1;
     setReps(n);
-    if (n >= target) onLog({ criteriaMet: true, allRounds: true });
+    if (n >= target) onLog({ criteriaMet: true, allRounds: true, reps: n });
   };
   return (
     <>
       <BpmPlayer
+          stopRule={snap?.stopRule ?? ""}
         badge={mode.badge} title={mode.name} level={level} bpm={bpm}
         minBpm={range.min_bpm} maxBpm={range.max_bpm}
         roundsTarget={1} beatsPerRound={Math.max(4, target)}
@@ -299,11 +312,15 @@ function TowerPanel({ mode, level, snap, onLog }: any) {
     <>
       <div className="small muted" style={{ marginBottom: 8 }}>Floor {done + 1} of {floors.length} · hold {cur} s</div>
       <HoldTimer
+        stopRule={snap?.stopRule ?? ""}
         key={done}
         badge={mode.badge} title={mode.name} level={level}
         attemptsMax={1} leadInS={row.lead_in_s ?? 3}
-        capS={row.hold_cap_s ?? 5} targetS={cur} bestS={null} history={hist}
-        restBreaths={row.min_rest_breaths}
+        capS={row.hold_cap_s ?? 5}
+        sessionTotalCapS={row.session_hold_total_cap_s}
+        sessionHeldS={hist.reduce((a, s) => a + s, 0)}
+        targetS={cur} bestS={null} history={hist}
+        restBreaths={row.min_rest_breaths} minRestBreaths={row.min_rest_breaths}
         onSession={(r) => {
           if (r.safetyStop) { onLog({ criteriaMet: false, safetyStop: true }); return; }
           const ok = r.attempts.some((s) => s >= cur);
@@ -311,7 +328,7 @@ function TowerPanel({ mode, level, snap, onLog }: any) {
             setHist((h) => [...h, Math.max(...r.attempts)].slice(-8));
             const n = done + 1;
             setDone(n);
-            if (n >= floors.length) onLog({ criteriaMet: true, allRounds: true });
+            if (n >= floors.length) onLog({ criteriaMet: true, allRounds: true, floorsCompleted: n });
           }
         }}
       />
@@ -326,7 +343,7 @@ function DailyPanel({ mode, level, bpm, range, snap, onBpm, onPrefs, onLog }: an
   const mark = () => {
     const n = done + 1;
     setDone(n);
-    if (n >= blocks.length) onLog({ criteriaMet: true, allRounds: true });
+    if (n >= blocks.length) onLog({ criteriaMet: true, allRounds: true, blocksCompleted: n });
   };
   return (
     <div className="card">
@@ -340,18 +357,22 @@ function DailyPanel({ mode, level, bpm, range, snap, onBpm, onPrefs, onLog }: an
         <>
           {/keep_the_beat|relax_jaw|reach_the_count/.test(blocks[done]) ? (
             <BpmPlayer
+          stopRule={snap?.stopRule ?? ""}
               badge={mode.badge} title={BLOCK_LABEL[blocks[done]] ?? mode.name} level={level} bpm={bpm}
               minBpm={range.min_bpm} maxBpm={range.max_bpm}
-              roundsTarget={blocks[done] === 'keep_the_beat' ? 2 : 1}
+              roundsTarget={blocks[done] === 'keep_the_beat' ? (snap?.modes?.find((m: any) => m.id === 'z1')?.row?.rounds_target ?? 2) : 1}
               beatsPerRound={blocks[done] === 'relax_jaw' ? 40 : 16}
+              onPaceWindowBeatFraction={blocks[done] === 'keep_the_beat' ? snap?.modes?.find((m: any) => m.id === 'z1')?.row?.on_pace_window_beat_fraction : undefined}
+              roundAtPaceRate={blocks[done] === 'keep_the_beat' ? snap?.modes?.find((m: any) => m.id === 'z1')?.row?.round_at_pace_rate : undefined}
               muted={!!snap?.muted} visualOnly={!!snap?.visualOnly}
               onBpm={onBpm} onPrefs={onPrefs}
               onFinished={mark}
             />
           ) : (
             <HoldTimer
+        stopRule={snap?.stopRule ?? ""}
               badge={mode.badge} title={BLOCK_LABEL[blocks[done]] ?? mode.name} level={level}
-              attemptsMax={3} leadInS={3} capS={row.hold_cap_s ?? 5} targetS={null} bestS={null} history={[]}
+              attemptsMax={row.max_holds ?? 3} leadInS={3} capS={row.hold_cap_s ?? 5} sessionTotalCapS={row.session_hold_total_cap_s ?? row.hold_budget_s} minRestBreaths={row.min_rest_breaths} targetS={null} bestS={null} history={[]}
               onSession={mark}
             />
           )}

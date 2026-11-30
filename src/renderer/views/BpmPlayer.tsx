@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { BeatClicker } from '../audio/click';
-import { clampBpm, tapTempo } from '../../core/games';
+import { clampBpm, tapTempo, claimOnPaceBeat, roundCompletedAtPace, onPaceWindowMs } from '../../core/games';
 
 const C = 2 * Math.PI * 108;
 
@@ -26,6 +26,9 @@ export interface BpmPlayerProps {
   onBpm: (bpm: number) => void;
   onPrefs: (p: { muted?: boolean; visualOnly?: boolean }) => void;
   onFinished?: (r: { roundsCompletedAtPace: number; beats: number }) => void;
+  stopRule?: string;
+  onPaceWindowBeatFraction?: number;
+  roundAtPaceRate?: number;
 }
 
 export function BpmPlayer(p: BpmPlayerProps) {
@@ -36,12 +39,22 @@ export function BpmPlayer(p: BpmPlayerProps) {
   const [hint, setHint] = useState('');
   const [reduced, setReduced] = useState(false);
   const [tick, setTick] = useState(0);
+  const [targetMet, setTargetMet] = useState(false);
   const clicker = useRef(new BeatClicker());
   const startedAt = useRef(0);
   const beatIndex = useRef(0);
   const doneRounds = useRef(0);
   const runningRef = useRef(false);
   const bpmRef = useRef(p.bpm);
+  const beatAts = useRef<number[]>([]);
+  const claimed = useRef<Set<number>>(new Set());
+  const roundOnPace = useRef(0);
+  const [inWindow, setInWindow] = useState(0);
+  const pendingRound = useRef(false);
+  const lastRoundBeatAt = useRef(0);
+  const flushRef = useRef(() => {});
+  const rateRef = useRef(p.roundAtPaceRate);
+  const fracRef = useRef(p.onPaceWindowBeatFraction);
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -58,6 +71,21 @@ export function BpmPlayer(p: BpmPlayerProps) {
   useEffect(() => () => clicker.current.close(), []);
 
   useEffect(() => { bpmRef.current = p.bpm; }, [p.bpm]);
+  useEffect(() => { rateRef.current = p.roundAtPaceRate; fracRef.current = p.onPaceWindowBeatFraction; }, [p.roundAtPaceRate, p.onPaceWindowBeatFraction]);
+
+  const flushRound = () => {
+    if (!pendingRound.current) return;
+    pendingRound.current = false;
+    const bpr = p.beatsPerRound;
+    if (roundCompletedAtPace(roundOnPace.current, bpr, rateRef.current ?? 0)) {
+      doneRounds.current += 1;
+      if (doneRounds.current >= p.roundsTarget) setTargetMet(true);
+    }
+    roundOnPace.current = 0;
+    setInWindow(0);
+  };
+  flushRef.current = flushRound;
+
 
   useEffect(() => {
     if (!running) return;
@@ -70,21 +98,20 @@ export function BpmPlayer(p: BpmPlayerProps) {
       const due = startedAt.current + beatIndex.current * period;
       if (now >= due) {
         clicker.current.click();
+        if (beatAts.current[beatAts.current.length - 1] !== due) beatAts.current.push(due);
         beatIndex.current += 1;
         const i = beatIndex.current;
         const bpr = p.beatsPerRound;
         const b = ((i - 1) % bpr) + 1;
         const r = Math.floor((i - 1) / bpr) + 1;
         setBeat(b);
-        setRound(Math.min(r, p.roundsTarget));
-        if (b === bpr) {
-          doneRounds.current += 1;
-          if (doneRounds.current >= p.roundsTarget) {
-            runningRef.current = false;
-            setRunning(false);
-            p.onFinished?.({ roundsCompletedAtPace: doneRounds.current, beats: i });
-          }
-        }
+        setRound(r);
+        if (b === 1) flushRef.current();
+        if (b === bpr) { pendingRound.current = true; lastRoundBeatAt.current = due; }
+      }
+      if (pendingRound.current) {
+        const half = onPaceWindowMs(period, fracRef.current ?? 0);
+        if (now >= lastRoundBeatAt.current + half) flushRef.current();
       }
       if (reduced) {
         const whole = Math.floor((now - startedAt.current) / 1000);
@@ -109,18 +136,32 @@ export function BpmPlayer(p: BpmPlayerProps) {
     setHint('');
     doneRounds.current = 0;
     beatIndex.current = 0;
+    setTargetMet(false);
+    beatAts.current = [];
+    claimed.current = new Set();
+    roundOnPace.current = 0;
+    pendingRound.current = false;
+    setInWindow(0);
   };
+  flushRef.current = flushRound;
 
   const toggleRun = () => {
     if (running) {
       runningRef.current = false;
       setRunning(false);
+      flushRound();
       p.onFinished?.({ roundsCompletedAtPace: doneRounds.current, beats: beatIndex.current });
     } else {
       doneRounds.current = 0;
       beatIndex.current = 0;
       setBeat(0);
       setRound(1);
+      setTargetMet(false);
+      beatAts.current = [];
+      claimed.current = new Set();
+      roundOnPace.current = 0;
+      pendingRound.current = false;
+      setInWindow(0);
       runningRef.current = true;
       setRunning(true);
     }
@@ -128,17 +169,26 @@ export function BpmPlayer(p: BpmPlayerProps) {
 
   const tap = () => {
     const now = performance.now();
+    if (runningRef.current) {
+      const period = 60000 / Math.max(1, bpmRef.current);
+      const nextDue = startedAt.current + beatIndex.current * period;
+      const beats = beatAts.current[beatAts.current.length - 1] === nextDue ? beatAts.current : [...beatAts.current, nextDue];
+      const idx = claimOnPaceBeat(now, beats, period, p.onPaceWindowBeatFraction ?? 0, claimed.current);
+      if (idx >= 0) {
+        if (idx === beatAts.current.length) beatAts.current.push(nextDue);
+        claimed.current.add(idx);
+        roundOnPace.current += 1;
+        setInWindow(roundOnPace.current);
+      }
+      return;
+    }
     const next = [...taps, now];
     const t = tapTempo(next);
     setTaps(next);
     if (t.bpm == null) { setHint(`${t.taps} tap${t.taps === 1 ? '' : 's'}`); return; }
     const clamped = clampBpm(t.bpm, { min_bpm: p.minBpm, max_bpm: p.maxBpm });
-    if (t.offered) {
-      setClamped(clamped);
-      setHint(`${t.taps} taps · ${clamped} BPM`);
-    } else {
-      setHint(`${t.taps} taps · ${clamped} BPM`);
-    }
+    setClamped(clamped);
+    setHint(`${t.taps} taps · ${clamped} BPM`);
   };
 
   const onKey = (e: ReactKeyboardEvent) => {
@@ -152,14 +202,15 @@ export function BpmPlayer(p: BpmPlayerProps) {
 
   const period = 60000 / Math.max(1, p.bpm);
   const passed = running ? Math.max(0, (round - 1) * p.beatsPerRound + Math.max(0, beat - (beat > 0 ? 1 : 0)) ) : 0;
-  const ringFrac = (p.roundsTarget * p.beatsPerRound) > 0 ? passed / (p.roundsTarget * p.beatsPerRound) : 0;
+  const cycle = p.roundsTarget * p.beatsPerRound;
+  const ringFrac = cycle > 0 ? (passed % cycle) / cycle : 0;
   const dash = `${(ringFrac * C).toFixed(1)} ${C.toFixed(1)}`;
   const parts = p.title.split(' ');
   const titleNode = parts.length === 1 ? p.title : <>{parts.slice(0, -1).join(' ')} <em>{parts[parts.length - 1]}</em></>;
   const onDot = beat > 0 ? (beat % 4) : -1;
   const status = running
-    ? `Round ${round} of ${p.roundsTarget} · beat ${beat || 1} of ${p.beatsPerRound} · on pace`
-    : (hint || `Set a tempo, or tap it · L${p.level} range ${p.minBpm}–${p.maxBpm} BPM`);
+    ? `${targetMet ? `Round ${round} · target ${p.roundsTarget} met` : `Round ${round} of ${p.roundsTarget}`} · beat ${beat || 1} of ${p.beatsPerRound} · ${inWindow}/${p.beatsPerRound} in window`
+    : (hint || `Set a tempo, or tap it · then tap each beat in the window · L${p.level} range ${p.minBpm}–${p.maxBpm} BPM`);
 
   return (
     <div
@@ -170,6 +221,7 @@ export function BpmPlayer(p: BpmPlayerProps) {
       tabIndex={0}
       onKeyDown={onKey}
     >
+      {p.stopRule && <p className="small stop-rule">{p.stopRule}</p>}
       <div className="bpm-head">
         <span className="zbadge">{p.badge}</span>
         <h2>{titleNode}</h2>
@@ -212,7 +264,7 @@ export function BpmPlayer(p: BpmPlayerProps) {
         </button>
       </div>
       <div className="bpm-meta">
-        <div><small>{running ? 'Round' : 'Target'}</small><b>{running ? `${round} / ${p.roundsTarget}` : `${p.roundsTarget} rounds`}</b></div>
+        <div><small>{running ? 'Round' : 'Target'}</small><b>{running ? (targetMet ? `${round} · target ${p.roundsTarget} met` : `${round} / ${p.roundsTarget}`) : `${p.roundsTarget} rounds`}</b></div>
         <div><small>{running ? 'Beat' : 'Beats / round'}</small><b>{running ? `${beat || 1} / ${p.beatsPerRound}` : p.beatsPerRound}</b></div>
         <div><small>Level</small><b>{p.level}</b></div>
       </div>
