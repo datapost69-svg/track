@@ -339,15 +339,24 @@ function TowerPanel({ mode, level, snap, onLog }: any) {
 function DailyPanel({ mode, level, bpm, range, snap, onBpm, onPrefs, onLog }: any) {
   const blocks: string[] = mode.dailyBlocks ?? ['relax_jaw', 'keep_the_beat', 'reach_the_count', 'relax_jaw'];
   const [done, setDone] = useState(0);
+  const [held, setHeld] = useState(0);
   const row = mode.row ?? {};
-  const mark = () => {
+  const budget = row.hold_budget_s ?? 20;
+  const mark = (r?: { attempts?: number[]; safetyStop?: boolean }) => {
+    const add = (r?.attempts ?? []).reduce((a, s) => a + s, 0);
+    const total = held + add;
+    if (add) setHeld(total);
+    if (r?.safetyStop) {
+      onLog({ criteriaMet: false, safetyStop: true, holdS: total, blocksCompleted: done });
+      return;
+    }
     const n = done + 1;
     setDone(n);
-    if (n >= blocks.length) onLog({ criteriaMet: true, allRounds: true, blocksCompleted: n });
+    if (n >= blocks.length) onLog({ criteriaMet: true, allRounds: true, blocksCompleted: n, holdS: total });
   };
   return (
     <div className="card">
-      <p className="small">Hold budget {row.hold_budget_s ?? 20} s · {blocks.length} blocks for today.</p>
+      <p className="small">Hold budget {budget} s · {blocks.length} blocks for today.</p>
       <ol className="daily-blocks">
         {blocks.map((id, i) => (
           <li key={i} className={i < done ? 'done' : i === done ? 'now' : ''}>{BLOCK_LABEL[id] ?? id}</li>
@@ -366,13 +375,13 @@ function DailyPanel({ mode, level, bpm, range, snap, onBpm, onPrefs, onLog }: an
               roundAtPaceRate={blocks[done] === 'keep_the_beat' ? snap?.modes?.find((m: any) => m.id === 'z1')?.row?.round_at_pace_rate : undefined}
               muted={!!snap?.muted} visualOnly={!!snap?.visualOnly}
               onBpm={onBpm} onPrefs={onPrefs}
-              onFinished={mark}
+              onFinished={() => mark()}
             />
           ) : (
             <HoldTimer
         stopRule={snap?.stopRule ?? ""}
               badge={mode.badge} title={BLOCK_LABEL[blocks[done]] ?? mode.name} level={level}
-              attemptsMax={row.max_holds ?? 3} leadInS={3} capS={row.hold_cap_s ?? 5} sessionTotalCapS={row.session_hold_total_cap_s ?? row.hold_budget_s} minRestBreaths={row.min_rest_breaths} targetS={null} bestS={null} history={[]}
+              attemptsMax={row.max_holds ?? 5} leadInS={3} capS={row.hold_cap_s ?? 5} sessionTotalCapS={budget} sessionHeldS={held} minRestBreaths={row.min_rest_breaths} targetS={null} bestS={null} history={[]}
               onSession={mark}
             />
           )}

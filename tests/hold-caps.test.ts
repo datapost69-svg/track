@@ -49,6 +49,28 @@ describe('hold caps', () => {
 });
 
 
+
+describe('Daily Training hold blocks', () => {
+  it('uses hold_budget_s as the session cap, passes the running total, and does not treat a safety stop as a finished block', () => {
+    const games = fs.readFileSync('src/renderer/views/Games.tsx', 'utf8');
+    const daily = games.slice(games.indexOf('function DailyPanel'), games.indexOf('function titleWithAccent'));
+    expect(daily).toMatch(/sessionTotalCapS=\{budget\}/);
+    expect(daily).toMatch(/const budget = row\.hold_budget_s/);
+    expect(daily).not.toMatch(/session_hold_total_cap_s/);
+    expect(daily).toMatch(/sessionHeldS=\{held\}/);
+    expect(daily).toMatch(/if \(r\?\.safetyStop\)/);
+    expect(daily).toMatch(/onLog\(\{ criteriaMet: false, safetyStop: true/);
+    const l1 = levelRow(modeDef(getContent(), 'z6'), 1);
+    const l7 = levelRow(modeDef(getContent(), 'z6'), 7);
+    expect(l1?.hold_budget_s).toBe(20);
+    expect(l7?.hold_budget_s).toBe(80);
+    expect(l7?.session_hold_total_cap_s).toBe(180);
+    expect(holdLimitS({ capS: l7?.hold_cap_s ?? 30, sessionTotalCapS: l7?.hold_budget_s, sessionHeldS: 50 })).toBe(Math.min(l7?.hold_cap_s ?? 30, 30));
+    expect(holdLimitS({ capS: 30, sessionTotalCapS: 80, sessionHeldS: 70 })).toBe(10);
+    expect(holdLimitS({ capS: 30, sessionTotalCapS: 80, sessionHeldS: 80 })).toBe(0);
+  });
+});
+
 describe('mandatory rest between holds', () => {
   it('lasts at least min_rest_breaths at 6 breaths/min, and at least as long as the last hold', () => {
     expect(REST_BREATHS_PER_MIN).toBe(6);
