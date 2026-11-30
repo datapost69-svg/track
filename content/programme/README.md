@@ -147,3 +147,44 @@ Offer `url`s are plain data. The UI may open them externally or offer copy-only;
 - Each `meals.library` row now has `allergens`: a subset of `allergen_classes` (gluten, dairy, tree_nut, peanut, egg, soy, sesame, coconut, fish, crustacean). Tagging is conservative: oats count as gluten, pesto as dairy + tree_nut, and soy sauce as gluten + soy.
 - Ingredient `food` strings carry plain allergen words in brackets, e.g. `wm bread (wheat, gluten)`, `almonds (tree nuts, nuts)`, `skyr (milk, dairy, lactose)`, `peanut butter (peanut)`. This lets the app's current free-text filter (`mealAllowed`: a substring match on the name and ingredient foods) catch them. Diet tags are unchanged: `omnivore | pescatarian | vegetarian | vegan`.
 - `verify.py` fails if any diet × allergy filter (none, gluten, dairy, tree nut, peanut, tree nut + peanut), vegan + tree nut + peanut + gluten, or vegetarian + dairy + gluten has fewer than 3 phase-1 meals in any slot.
+
+### BPM player (`bpm.md`, generator `bpm.py`, sexual track, optional; replaces `bpm-player.md`)
+- New block `bpm_types`. Each type has `id`, `beat_means`, `range {min_bpm, max_bpm}`, `easier_direction` (lower, or higher for breathing), `default_bpm` (level 1), `caps {max_step_per_level, max_change_per_week}`, `tempo_basis` and `src`, `tap_tempo`, `levels[1..7] {level, bpm, pattern, why}`, and `links {task_ids, app_pairing_keys, library_category_keys}`.
+- Optional and off by default: `programme.optional: true`, `default_enabled: false`, `scheduled_by_default: false`. It takes no plan slot unless the user adds it and never blocks phase advancement. Safety block `bpm.safety`: stop on pain or numbness.
+- Stable ids: types `bpm.<type>`. Pattern kinds are `pat.steady {beats}`, `pat.ramp_up {start_bpm, end_bpm = target, over_beats}`, `pat.intervals {work_beats, rest_beats, rounds}` and `pat.slow_fast {slow_bpm, fast_bpm = target, beats_per_half, rounds}` (table `bpm.pattern_kinds`). Each level's pattern has the id `<type>.l<level>` and a `kind`.
+- Everything runs by beats or rounds until the user stops it. There is no countdown timer anywhere. BPM is tied to the day's session goal (rule `day_goal`).
+- Tables:
+  - `bpm.overview`
+  - `bpm.level_source`: how a BPM level 1–7 is derived from the user-library category progression level or the track phase.
+  - `bpm.rules`: day goal, lower-end default, caps, deload, fallback, stop, no timer.
+  - `bpm.category_map`: user-library category keys, matched exactly, to types.
+- New block `tap_tempo`: oral types only. It averages the last 4–8 taps (`average_last_taps {min 4, max 8, default 6, step 1}`, configurable), drops outliers, rounds, clamps to the range, and Save stores the result per exercise.
+- New block `bpm_preference_schema`: `{exercise_id, bpm, source: tap|manual|default, set_at}`. A tap or manual value overrides the default until reset; level-ups never overwrite it and only offer a suggestion line.
+- `verify.py` checks that ids and pairing keys resolve (pairing keys are read from the app's `pairing.ts`, read-only), that category keys exist in the user library (keys only), that BPMs and pattern BPMs are in range, that the step and direction caps hold, that level 1 is at the easier end, that long holds stay at or under 10 s, and that no user-library text is reused. The library file is read in memory only and split into comma items as the app does; nothing is printed.
+
+### Game modes (`game-modes.md`, generator `game_modes.py`, sexual track, optional: oral/throat training)
+- New block `modes`, all on `bpm.oral_jaw` and library category key `Oral`: `gm.keep_the_beat`, `gm.hold_challenge`, `gm.reach_the_count`, `gm.max_hold` (replaces `gm.hold_longer`), `gm.tower`, `gm.daily_training`.
+  - Old ids `gm.keep_beat` and `gm.reach_count` are renamed; `gm.hold_longer` is removed.
+  - Each mode has `optional: true`, `default_enabled: false`, `scheduled_by_default: false`, plus `session_criteria`, `progression` (advance after 3 qualifying sessions, +1 level max, bad days don't count, step back after discomfort), `safety` (stop on pain, numbness, dizziness, bleeding or a strong gag; breathing breaks; hygiene; rest days; caps) and `levels[1..7]`.
+  - Each level has a `bpm {min_bpm, default_bpm, max_bpm}` range within oral_jaw, `hold_cap_s`, `session_hold_total_cap_s`, `max_holds`, `min_rest_breaths` and a why.
+- New block `stopwatch_pb_schema` (`gm.stopwatch`): a count-up stopwatch only, with a 2–3 s lead-in that doesn't count. Records are `{mode, exercise_id, best_hold_s, set_at}`.
+- Tables:
+  - `gm.gag_guidance`: graded desensitisation, with sources G1–G4 or a design-default marker.
+  - `gm.category_map`: Oral only.
+  - Unchanged: `sliders`, `presets`, `rewards`, `gm.progression_contribution`.
+- `verify.py` checks the mode ids, optional flags, the full safety wording, the progression rule, BPM ranges within oral_jaw, conservative hold caps (single hold ≤ 30 s and non-decreasing; totals and holds within the session cap; tower, Max Hold, per-rep and Hold Challenge targets within caps), the Daily Training 5–10 min estimate with a date seed, the stopwatch schema, gag-guidance sources, that no timer keys appear (count-up `*_s` fields are allowed), and that no library text is reused.
+
+### Achievements (`achievements.md`, generator `achievements.py`)
+- New block `achievements`: `{id, title, track, criteria, tier, why, hidden_if?}`, 2–4 per track across all tracks plus planning and game modes.
+- Event `personal_best_set` added; game-mode achievements use the new mode ids.
+- Tables:
+  - `ach.criteria_types`: the machine-checkable condition types.
+  - `ach.events`: existing and new events the app must emit.
+  - `ach.rules`: rewards only, ED-safe, no grind.
+- `verify.py` also checks that mode and achievement ids resolve (tasks, goal milestones, events, modes), that BPMs in modes are in range, the tower, hold and daily-training caps, that sliders and presets are valid, that every mode is optional with a safety note, that there are no timer-like keys, that achievement wording is ED-safe, and that no library text is reused in bpm.md, game-modes.md or achievements.md.
+
+### Paced sessions (`sexual-wellness.md`, v1.3)
+- `sw.l3.timer` keeps its id, its swap group (`swap.sw.relax`) and its frequency reference to `sexualwellness.timer_templates`. The task is now "Paced session (beat-counted intervals)".
+- The template columns are now `id, min_level, bpm_pattern (bpm.library_rhythm.l<n>), active_beats, pause_beats, rounds, cooldown_breaths, estimated_minutes`. The old `total_min`, `active_s`, `pause_s`, `cycles` and `cooldown_min` columns are gone. Counts go up, with no countdown.
+- The item `sw.timer` keeps its id but is now named "In-app beat counter (BPM player)".
+- `verify.py` now runs the no-timer key check on `sexual-wellness.md` and checks that each template's `bpm_pattern` resolves to a `bpm.library_rhythm` pattern.

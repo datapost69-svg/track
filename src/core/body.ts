@@ -1,6 +1,12 @@
 /** Setup maths, net calories, steps burn, weight projection, streaks. */
 export type Sex = 'male' | 'female';
 export const ACTIVITY_LEVELS: [string, number][] = [['Sedentary', 1.2], ['Light (1–3 days/week)', 1.375], ['Moderate (3–5 days/week)', 1.55], ['High (6–7 days/week)', 1.725], ['Very high', 1.9]];
+/** Weight goals (profile goal weight and weight-unit goals): above 0 and at most 300 kg, checked before the BMI minimum. */
+export const WEIGHT_GOAL_MAX_KG = 300;
+/** Profile, setup body, and logged weights: 20 to 400 kg. The range is checked on the value before it is rounded to 0.1 kg. */
+export const WEIGHT_LOG_MIN_KG = 20;
+export const WEIGHT_LOG_MAX_KG = 400;
+export const roundKg = (n: number) => Math.round(n * 10) / 10;
 
 /** Mifflin–St Jeor BMR (kcal/day). */
 export function bmrMifflin(weightKg: number, heightCm: number, age: number, sex: Sex): number {
@@ -10,7 +16,7 @@ export function bmrMifflin(weightKg: number, heightCm: number, age: number, sex:
 export function bodyInputErrors(p: { weightKg?: unknown; heightCm?: unknown; age?: unknown; sex?: unknown; activity?: unknown; deficit?: unknown }): string[] {
   const e: string[] = []; const num = (v: unknown) => (v === '' || v == null ? NaN : Number(v));
   const chk = (v: unknown, name: string, lo: number, hi: number) => { const n = num(v); if (!Number.isFinite(n)) e.push(`Enter your ${name}.`); else if (n < lo || n > hi) e.push(`${name[0].toUpperCase()}${name.slice(1)} must be between ${lo} and ${hi}.`); };
-  chk(p.weightKg, 'weight (kg)', 30, 300); chk(p.heightCm, 'height (cm)', 120, 230); chk(p.age, 'age', 16, 100); chk(p.activity, 'activity level', 1.1, 2.0);
+  chk(p.weightKg, 'weight (kg)', WEIGHT_LOG_MIN_KG, WEIGHT_LOG_MAX_KG); chk(p.heightCm, 'height (cm)', 120, 230); chk(p.age, 'age', 16, 100); chk(p.activity, 'activity level', 1.1, 2.0);
   if (p.sex !== 'male' && p.sex !== 'female') e.push('Pick the formula sex (male or female).');
   if (p.deficit != null && p.deficit !== '' && !(Number(p.deficit) >= 0 && Number(p.deficit) <= 1000)) e.push('Deficit must be between 0 and 1000 kcal.');
   return e;
@@ -40,30 +46,33 @@ export const WEIGHT_INPUT_HELP = 'Enter a weight like 72.5 (kg), 160 lb or 10 st
  * A typed weight to kg: a number in `unit` (blank = kg), a number with its own unit ('160 lb', '72 kg'), or stones and
  * pounds ('10 st 4 lb', '10st 4', or '10 4' with the unit 'st lb'). Errors are readable messages.
  */
-export function parseWeightKg(value: string | number | null | undefined, unit?: string | null): { kg: number; entered: string } | { error: string } {
+export function parseWeightKg(value: string | number | null | undefined, unit?: string | null): { kg: number; rawKg: number; entered: string } | { error: string } {
   const text = String(value ?? '').trim().toLowerCase().replace(/,/g, '.');
   if (!text) return { error: WEIGHT_INPUT_HELP };
-  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const pack = (kg: number, entered: string) => ({ kg: roundKg(kg), rawKg: kg, entered });
   const stlb = /^(\d+(?:\.\d+)?)\s*(?:st|stone|stones)\.?\s*(?:(\d+(?:\.\d+)?)\s*(?:lb|lbs|pounds?)?\.?)?$/.exec(text)
     ?? (normalizeWeightUnit(unit) === 'st_lb' ? /^(\d+(?:\.\d+)?)(?:\s*[-\s/]\s*(\d+(?:\.\d+)?))?$/.exec(text) : null);
   if (stlb) {
     const st = Number(stlb[1]); const lb = stlb[2] != null ? Number(stlb[2]) : 0;
     if (lb >= 14) return { error: `Pounds must be under 14 when given with stones (${lb} lb). ${WEIGHT_INPUT_HELP}` };
-    return { kg: r1(st * 6.35029318 + lb * 0.45359237), entered: `${st} st${lb ? ` ${lb} lb` : ''}` };
+    return pack(st * 6.35029318 + lb * 0.45359237, `${st} st${lb ? ` ${lb} lb` : ''}`);
   }
   const own = /^(\d+(?:\.\d+)?)\s*([a-z.#]+)$/.exec(text);
-  if (own) { const f = weightUnitFactor(own[2]); if (f == null) return { error: `Unknown weight unit "${own[2]}". ${WEIGHT_INPUT_HELP}` }; return { kg: r1(Number(own[1]) * f), entered: `${own[1]} ${normalizeWeightUnit(own[2])}` }; }
+  if (own) { const f = weightUnitFactor(own[2]); if (f == null) return { error: `Unknown weight unit "${own[2]}". ${WEIGHT_INPUT_HELP}` }; return pack(Number(own[1]) * f, `${own[1]} ${normalizeWeightUnit(own[2])}`); }
   if (!/^\d+(?:\.\d+)?$/.test(text)) return { error: WEIGHT_INPUT_HELP };
   const u = String(unit ?? '').trim();
   const f = u ? weightUnitFactor(u) : 1;
   if (f == null) return { error: `Unknown weight unit "${u}". Use kg, lb or st (or "st lb" for stones and pounds).` };
-  return { kg: r1(Number(text) * f), entered: `${Number(text)} ${u ? normalizeWeightUnit(u) : 'kg'}` };
+  return pack(Number(text) * f, `${Number(text)} ${u ? normalizeWeightUnit(u) : 'kg'}`);
 }
-/** Weight goals (profile goal weight and weight-unit goals): above 0 and at most 300 kg, checked before the BMI minimum. */
-export const WEIGHT_GOAL_MAX_KG = 300;
-/** Logged weights (Body log): 20 to 400 kg, after converting lb or st. */
-export const WEIGHT_LOG_MIN_KG = 20;
-export const WEIGHT_LOG_MAX_KG = 400;
+/** Profile / setup body weight: 20–400 kg, checked before rounding to 0.1 kg (so 19.96 and 400.04 are refused). Blank is allowed. */
+export function profileWeightError(weightKg: unknown): string | null {
+  if (weightKg == null || weightKg === '') return null;
+  const n = Number(weightKg);
+  if (!Number.isFinite(n)) return 'Weight must be a number.';
+  if (n < WEIGHT_LOG_MIN_KG || n > WEIGHT_LOG_MAX_KG) return `Weight must be between ${WEIGHT_LOG_MIN_KG} and ${WEIGHT_LOG_MAX_KG} kg.`;
+  return null;
+}
 export function goalWeightError(goalWeight: unknown, heightCm: unknown): string | null {
   if (goalWeight == null || goalWeight === '') return null;
   const g = Number(goalWeight); if (!Number.isFinite(g)) return 'Goal weight must be a number.';

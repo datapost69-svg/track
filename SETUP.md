@@ -41,6 +41,12 @@ npm start
 
 This builds the app and opens it. The first run walks you through setup. To import your own sexual library, use the *Sexual wellness* step, then *Import library file…* (or Settings, then Plan). The file is read once into the local database, and it's never stored in the repo or the build.
 
+If you don't have a library file in `user-content\`, the privacy check will stop `npm start`. Use this instead:
+
+```powershell
+$env:PT_NO_LIBRARY_OK=1; npm start
+```
+
 ## 5. Optional: build an installer
 
 ```powershell
@@ -58,7 +64,7 @@ That creates these in `release\`:
 
 The app isn't code-signed.
 - **SmartScreen** ("Windows protected your PC"): click *More info*, then *Run anyway*.
-- **Smart App Control**: if it's **On**, Windows blocks unsigned apps with no bypass. Check it in *Windows Security*, then *App & browser control*, then *Smart App Control settings*. Turning it off can't be undone without resetting Windows, so that's your call. Running `npm start` from source (step 4) isn't affected the same way, because it runs through Electron itself.
+- **Smart App Control** may block unsigned apps, including the dev tools' binaries. Turning it off is your call. Check it in *Windows Security*, then *App & browser control*, then *Smart App Control settings*.
 
 ## Other commands
 

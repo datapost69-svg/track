@@ -248,6 +248,7 @@ function EntryRow({ e, t, ctx }: any) {
         <span className="name">{e.name}</span>
         <span className="reason">{e.reason}</span>
         {e.bodyHair?.aftercare && <span className="reason">☐ {e.bodyHair.aftercare}</span>}
+        {e.bodyHair?.reminder && <span className="reason">{e.bodyHair.reminder}</span>}
         {e.product?.lowStock && <span className="reason" data-low-stock>{e.product.lowStock}</span>}
       </button>
       {e.bodyHair && e.bodyHair.method !== 'patch_test' && <span className="bh-steps">{['more', 'less'].map((d) => <button key={d} className="ghost tiny" onClick={() => Promise.all(e.bodyHair.areas.map((ar: string) => call('stepBodyHairInterval', ar, d))).then((rs: any[]) => { ctx.notify({ text: rs.map((r) => r.toast).join(' · ') }); ctx.reload(); })}>{d === 'more' ? 'More often' : 'Less often'}</button>)}</span>}

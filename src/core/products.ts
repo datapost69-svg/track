@@ -15,6 +15,23 @@ const GONE = /no longer|sold out|out of stock|discontinued/i;
 
 /** Name without the trailing size ("CeraVe Hydrating Cleanser … 236ml" → "CeraVe Hydrating Cleanser …"). */
 export function shortName(p: Pick<Product, 'name'>): string { return p.name.replace(/\s*[,(]?\s*\d+(?:[.,]\d+)?\s?(?:ml|g|oz|x\s?\d+\s?ml)\)?\s*$/i, '').trim(); }
+/** True when `name` already starts with `brand` as a whole word (followed by a non-alphanumeric character, or the end of the string). */
+export function nameStartsWithBrand(name: string, brand: string): boolean {
+  const n = name.toLowerCase(); const b = brand.toLowerCase();
+  const next = n[b.length];
+  return !!b && n.startsWith(b) && (next == null || !/[\p{L}\p{N}]/u.test(next));
+}
+/** Item label: brand plus short name, without repeating the brand when the name already starts with it as a whole word. */
+export function productItemName(p: Pick<Product, 'name' | 'brand'>): string {
+  const n = shortName(p); const b = String(p.brand ?? '').trim();
+  if (!b) return n;
+  return nameStartsWithBrand(n, b) ? n : `${b} ${n}`.trim();
+}
+export function customProductItemName(prod: { name?: string; brand?: string }): string {
+  const n = String(prod?.name ?? '').trim(); const b = String(prod?.brand ?? '').trim();
+  if (!b) return n;
+  return nameStartsWithBrand(n, b) ? n : `${b} ${n}`.trim();
+}
 export function perMl(o: Offer, p: Product): number | null {
   if (o.price_per_ml != null) return o.price_per_ml;
   if (o.price_gbp != null && p.size_ml_or_g) return Math.round((o.price_gbp / p.size_ml_or_g) * 1000) / 1000;

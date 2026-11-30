@@ -22,15 +22,15 @@ export function SetupView({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [preview, setPreview] = useState<any>(null);
-  const [look, setLook] = useState<{ id: string | null; title: string | null; filled: Record<string, any> }>({ id: null, title: null, filled: {} });
+  const [look, setLook] = useState<{ id: string | null; title: string | null; filled: Record<string, any>; hairAlternates?: string[] }>({ id: null, title: null, filled: {} });
   useEffect(() => { call('aesthetic').then((x: any) => setLook((l) => ({ ...l, id: x.presetId, title: x.title }))); }, []);
   const pickLook = async (id: string) => {
     const fill: any = await call('presetSetupFill', id, a['q.skin_type'] ?? null);
     const title = (await call('aesthetic') as any).presets.find((p: any) => p.id === id)?.title ?? null;
-    if (!fill) { setLook({ id, title, filled: {} }); return; }
+    if (!fill) { setLook({ id, title, filled: {}, hairAlternates: [] }); return; }
     setA((x) => ({ ...x, ...fill.answers }));
     setExtra((x: any) => ({ ...x, hairPreset: fill.hairPreset ?? x.hairPreset, goalTemplates: fill.goalTemplates, bodyHairPreset: fill.bodyHairPreset ?? x.bodyHairPreset }));
-    setLook({ id, title, filled: { ...fill.answers, hairPreset: fill.hairPreset, goalTemplates: fill.goalTemplates, bodyHairPreset: fill.bodyHairPreset } });
+    setLook({ id, title, filled: { ...fill.answers, hairPreset: fill.hairPreset, goalTemplates: fill.goalTemplates, bodyHairPreset: fill.bodyHairPreset }, hairAlternates: fill.hairAlternates ?? [] });
   };
   useEffect(() => {
     call('setupQuestions').then((d: any) => {
@@ -52,7 +52,7 @@ export function SetupView({ onDone }: { onDone: () => void }) {
   const save = async () => {
     const errs: string[] = await call('validateSetup', a);
     setErrors(errs); if (errs.length) return;
-    const r: any = await call('applySetup', a, { ...extra, aestheticPreset: look.id, hairPreset: hairOn ? extra.hairPreset : null, body: extra.body?.weightKg || extra.body?.goalWeight ? extra.body : undefined });
+    const r: any = await call('applySetup', a, { ...extra, aestheticPreset: look.id, hairPreset: hairOn ? extra.hairPreset : null, body: extra.body && [extra.body.weightKg, extra.body.goalWeight, extra.body.heightCm].some((v) => v != null && v !== '') ? extra.body : undefined });
     if (r.ok) onDone(); else setErrors(r.errors);
   };
   const progs = new Set(preview?.programmes ?? []);
@@ -69,7 +69,7 @@ export function SetupView({ onDone }: { onDone: () => void }) {
           {cur.id === 'sexual' && <LibraryImport />}
         </div>}
         {cur.kind === 'items' && <Items data={data} extra={extra} setExtra={setExtra} progs={progs} />}
-        {cur.kind === 'hair' && <HairPicker presets={data.hairPresets} value={extra.hairPreset} onPick={(id) => setExtra({ ...extra, hairPreset: id })} currentCm={Number(a['q.hair_length_cm']) || null} />}
+        {cur.kind === 'hair' && <HairPicker presets={data.hairPresets} value={extra.hairPreset} onPick={(id) => setExtra({ ...extra, hairPreset: id })} currentCm={Number(a['q.hair_length_cm']) || null} suggest={look.title && (look.hairAlternates?.length || look.filled.hairPreset) ? { look: look.title, default: look.filled.hairPreset ?? null, alternates: look.hairAlternates ?? [] } : null} />}
         {cur.kind === 'goals' && <div className="tiles">{data.goalTemplates.map((g: any) => {
           const on = extra.goalTemplates.includes(g.id);
           return <button key={g.id} className={`tile ${on ? 'on' : ''}`} onClick={() => setExtra({ ...extra, goalTemplates: on ? extra.goalTemplates.filter((x: string) => x !== g.id) : [...extra.goalTemplates, g.id] })}>

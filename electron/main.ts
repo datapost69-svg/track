@@ -166,6 +166,7 @@ function registerIpc() {
     clipboard.writeText(url); return true;
   };
   ipcMain.handle('shop:copy', (e, productId: unknown, offerIndex: unknown) => copyChecked(e, shopUrlFor(getContent(), productId, offerIndex)));
+  ipcMain.handle('tutorial:copy', (e, presetId: unknown, index: unknown) => copyChecked(e, tutorialUrlFor(getContent(), presetId, index)));
   ipcMain.handle('data:open', () => shell.openPath(app.getPath('userData')));
   ipcMain.handle('data:path', () => app.getPath('userData'));
   ipcMain.handle('data:backup', async () => {
@@ -265,7 +266,7 @@ function seedDemo() {
 async function createWindow() {
   const win = new BrowserWindow({
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    width: 1360, height: 920, useContentSize: true, minWidth: 980, minHeight: 640, title: 'Tracker', backgroundColor: '#fbf2ee',
+    width: 1360, height: 920, useContentSize: true, minWidth: 980, minHeight: 640, title: 'Tracker', backgroundColor: '#22070f',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
   win.setMenuBarVisibility(false);

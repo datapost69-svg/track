@@ -116,6 +116,7 @@ function CompareSheet({ c, close, use }: any) {
 }
 function HairTab({ r, use }: any) {
   const [shortFirst, setShortFirst] = useState(false); const [full, setFull] = useState<any>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const secs = (l: string) => { const [m, s] = String(l ?? '0:0').split(':').map(Number); return m * 60 + (s || 0); };
   return (<div>
     <label className="small"><input type="checkbox" checked={shortFirst} onChange={(e) => setShortFirst(e.target.checked)} /> Short first</label>
@@ -126,7 +127,7 @@ function HairTab({ r, use }: any) {
           <div style={{ flex: '1 1 300px' }}><h3>Ask the stylist</h3><ul className="small">{h.askStylist.map((x: string) => <li key={x}>{x}</li>)}</ul></div>
           <div style={{ flex: '1 1 300px' }}>{['Styling', 'What to ask', 'Grow-out'].map((g) => { const ts = h.tutorials.filter((t: any) => t.group === g); if (!ts.length) return null;
             const list = shortFirst ? [...ts].sort((a: any, b: any) => secs(a.length) - secs(b.length)) : ts;
-            return <div key={g}><h3>{g}</h3>{list.map((t: any) => <div key={t.index} className="small row" style={{ gap: 6 }}><span className="grow">{t.title} · {t.creator} · {t.length}{!t.verified && <span title="Link not verified" style={{ color: '#b7791f' }}> •</span>}</span><button className="ghost tiny" onClick={() => bridge().openTutorial(h.id, t.index)}>Open</button></div>)}</div>; })}</div>
+            return <div key={g}><h3>{g}</h3>{list.map((t: any) => { const key = `${h.id}:${t.index}`; return <div key={t.index} className="small row" style={{ gap: 6 }}><span className="grow">{t.title} · {t.creator} · {t.length}{!t.verified && <span title="Link not verified" style={{ color: '#b7791f' }}> •</span>}</span><button className="ghost tiny" onClick={() => bridge().openTutorial(h.id, t.index)}>Open</button><button className="ghost tiny" onClick={() => bridge().copyTutorialLink(h.id, t.index).then((ok: boolean) => { if (!ok) return; setCopied(key); setTimeout(() => setCopied(null), 1400); })}>{copied === key ? 'Copied' : 'Copy link'}</button></div>; })}</div>; })}</div>
         </div>
         {h.products.length > 0 && <div className="row" style={{ gap: 10, overflowX: 'auto', marginTop: 8 }}>{h.products.map((p: any) => <Card key={p.id} p={p} row={{ category: p.category }} locked={false} compare={[]} tick={() => {}} use={use} reload={() => {}} />)}</div>}
       </section>

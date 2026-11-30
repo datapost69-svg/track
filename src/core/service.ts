@@ -13,11 +13,13 @@ import { DEFAULT_PROGRESSION, computeCategoryLevels, sanitizeProgression, scaled
 import { buildFitnessSession, buildGenericSession, buildLifestyleChecklist, buildMealPlan, findReplacement, subCategoryOf, subCategoryLabel, MAX_SERVINGS, sumMacros, type GenResult } from './generators';
 import { SAFETY_TASK } from './programme';
 import { DEFAULT_SCHEDULE, parseTime, blocksForDate, scheduleUnits, findSlot, sanitizeSchedule, toMin, isoWeekday, type ScheduleSettings, type Unit } from './scheduler';
-import { defaultBurn, netCalories, projectGoal, setupTarget, stepsToKcal, streaks, type Sex, bodyInputErrors, goalWeightError, minGoalWeight, weightUnitFactor, WEIGHT_GOAL_MAX_KG, WEIGHT_LOG_MIN_KG, WEIGHT_LOG_MAX_KG, normalizeWeightUnit, parseWeightKg } from './body';
+import { defaultBurn, netCalories, projectGoal, setupTarget, stepsToKcal, streaks, type Sex, bodyInputErrors, goalWeightError, profileWeightError, roundKg, minGoalWeight, weightUnitFactor, WEIGHT_GOAL_MAX_KG, WEIGHT_LOG_MIN_KG, WEIGHT_LOG_MAX_KG, normalizeWeightUnit, parseWeightKg } from './body';
 import { seedContent, importUserLibrary } from './contentSeed';
 import { getContent, DATA_PROGRAMMES } from './content';
 import { explainEntry, explainTarget, explainMilestone } from './why';
 import { tableRows } from './content/parse';
+import { formatTimerTemplate, migrateTimerTemplate } from './timer';
+import { GAME_MODES, applySession, buildGamesSnapshot, mergeGamesState, sessionLevel, type GameModeId, type Comfort, type GamesState, type GameSession } from './games';
 import { adaptExercises, activeTasks, dueTasks, applyBudget, taskPriority, resolveFrequency, lockReason, planWeek, type ProgTask, type Answers, type Locks } from './programme';
 import { questions as contentQuestions, mapAnswers, validateAnswers, mealAllowed, type SetupPlan } from './questionnaire';
 import { applyLimits, PAIR_EXERCISES, isHipGated } from './pairing';
@@ -26,10 +28,10 @@ import { evaluateGoal, hairEtaFromLogs, type Milestone } from './goals';
 import { normalizeDirection, suggestOutfit, nextBuys, distinctOutfits, CATEGORIES as WARDROBE_CATEGORIES, type Piece } from './wardrobe';
 import { HAIR_PRESETS, hairPreset, presetPlan, hairStage, hairEta } from './hair';
 import { seededRng as rngFor } from './rng';
-import { SKINCARE_ORDER, ACTIVE_CATEGORIES, STALE_DAYS_DEFAULT, STALE_DAYS_MIN, STALE_DAYS_MAX, shortName, offerViews, priceLine, filterProducts, compareRows, lowStock, type Filters } from './products';
+import { SKINCARE_ORDER, ACTIVE_CATEGORIES, STALE_DAYS_DEFAULT, STALE_DAYS_MIN, STALE_DAYS_MAX, shortName, productItemName, customProductItemName, offerViews, priceLine, filterProducts, compareRows, lowStock, type Filters } from './products';
 import { BH_AREAS, CREAM, bhMethods, bhPresets, configFromPreset, configFromOldAnswer, matchingPreset, methodsFor, matrixRow, nextDue, dueGroups, stepInterval, summaryLines, methodTitle, areaLabel, type BhConfig, type BhGoal } from './bodyHair';
 import { MAKEUP_LEVELS, MAKEUP_ALWAYS, MAKEUP_CATEGORY_LEVEL } from './aesthetic';
-import { CUSTOM, SECTIONS as AES_SECTIONS, PRESET_FIELDS, appHairPreset as appHairPresetId, aestheticBundles, aestheticBundle, migratePresetId, effectiveBundle, presetFill, sectionChips, planSwitch, withOverride, type Override } from './aesthetic';
+import { CUSTOM, SECTIONS as AES_SECTIONS, PRESET_FIELDS, appHairPreset as appHairPresetId, lookHairSuggest, aestheticBundles, aestheticBundle, migratePresetId, effectiveBundle, presetFill, sectionChips, planSwitch, withOverride, type Override } from './aesthetic';
 import { pickRotation } from './rotation';
 
 const hashText = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return `${t.length}:${h >>> 0}`; };
@@ -82,6 +84,11 @@ export const PICK_ITEM: Record<string, string> = {
   razor: 'bh.razor', shaving_gel: 'bh.shave_gel', trimmer: 'bh.trimmer', body_groomer: 'bh.trimmer', depilatory_cream: 'bh.depilatory', aftercare: 'bh.moisturiser', bodyhair_exfoliant: 'bh.exfoliant',
 };
 function pickItemCategory(programme?: string) { return programme === 'hair-presets' ? 'haircare' : programme === 'makeup' ? 'makeup' : programme === 'body-hair-maintenance' ? 'body-hair' : 'skincare'; }
+
+function sessionPlayLevel(s: GamesState, id: GameModeId): number {
+  const m = s.modes[id];
+  return sessionLevel(m?.level ?? 1, !!m?.stepBackNext);
+}
 
 export class PhaseService {
   constructor(public db: Db, private clock: () => Date = () => new Date(), private onChange: () => void = () => {}) {}
@@ -152,8 +159,72 @@ export class PhaseService {
   }
   getSetting(key: string, def: any = null) { return j(this.db.get<{ value: string }>('SELECT value FROM settings WHERE key=?', [key])?.value, def); }
   setSetting(key: string, value: any) { this.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [key, JSON.stringify(value)]); this.changed(); }
-  getAppearance(): { theme: string; showWhy: boolean } { return { theme: 'rose', showWhy: true, ...this.getSetting('appearance', {}) }; }
-  setAppearance(a: { theme?: string; showWhy?: boolean }) { this.setSetting('appearance', { ...this.getAppearance(), ...a }); return this.getAppearance(); }
+  getAppearance(): { theme: string; showWhy: boolean; showGames: boolean; crimsonMigrated?: boolean } {
+    const stored = this.getSetting('appearance', {}) ?? {};
+    // One-time move of existing installs to Crimson (decision 1). A later choice of Rose, Lilac or Night sticks.
+    if (!stored.crimsonMigrated) {
+      const next = { showWhy: true, showGames: true, ...stored, theme: 'crimson', crimsonMigrated: true };
+      this.setSetting('appearance', next);
+      return { theme: 'crimson', showWhy: next.showWhy !== false, showGames: next.showGames !== false, crimsonMigrated: true };
+    }
+    return { theme: 'crimson', showWhy: true, showGames: true, ...stored };
+  }
+  setAppearance(a: { theme?: string; showWhy?: boolean; showGames?: boolean }) { this.setSetting('appearance', { ...this.getAppearance(), ...a }); return this.getAppearance(); }
+
+  private gamesState(): GamesState { return mergeGamesState(this.getSetting('games', null)); }
+  private setGamesState(s: GamesState) { this.setSetting('games', s); this.changed(); }
+  getGames() { return buildGamesSnapshot(getContent(), this.gamesState(), this.today()); }
+  setGameEnabled(id: GameModeId, enabled: boolean) {
+    if (!GAME_MODES.some((m) => m.id === id)) throw new Error('unknown mode');
+    const s = this.gamesState();
+    s.modes[id] = { ...s.modes[id], enabled: !!enabled };
+    this.setGamesState(s);
+    return this.getGames();
+  }
+  setGamePrefs(p: { muted?: boolean; visualOnly?: boolean; mode?: GameModeId; lastBpm?: number | null }) {
+    const s = this.gamesState();
+    if (p.muted != null) s.muted = !!p.muted;
+    if (p.visualOnly != null) s.visualOnly = !!p.visualOnly;
+    if (p.mode && GAME_MODES.some((m) => m.id === p.mode) && p.lastBpm !== undefined) s.modes[p.mode].lastBpm = p.lastBpm;
+    this.setGamesState(s);
+    return this.getGames();
+  }
+  saveGameRound(input: {
+    mode: GameModeId; level?: number; criteriaMet: boolean; comfort: Comfort; safetyStop?: boolean;
+    badDay?: boolean; notComfortable?: boolean; allRounds?: boolean; cleared?: boolean; holdS?: number; practice?: boolean; date?: string;
+    lastBpm?: number | null;
+  }) {
+    if (!GAME_MODES.some((m) => m.id === input.mode)) throw new Error('unknown mode');
+    const comfort = Number(input.comfort);
+    if (!Number.isInteger(comfort) || comfort < 1 || comfort > 5) throw new Error('comfort must be 1 to 5');
+    const s = this.gamesState();
+    if (input.lastBpm != null) s.modes[input.mode].lastBpm = input.lastBpm;
+    const session: GameSession = {
+      date: input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : this.today(),
+      mode: input.mode,
+      level: input.level ?? sessionPlayLevel(s, input.mode),
+      criteriaMet: !!input.criteriaMet,
+      comfort: comfort as Comfort,
+      safetyStop: !!input.safetyStop,
+      badDay: !!input.badDay,
+      notComfortable: !!input.notComfortable,
+      allRounds: !!input.allRounds,
+      cleared: input.cleared ?? !!input.criteriaMet,
+      holdS: input.holdS,
+      practice: !!input.practice,
+    };
+    const r = applySession(s, session, this.nowIso());
+    this.setGamesState(r.state);
+    return { ...this.getGames(), logged: r.events.length > 0, events: r.events };
+  }
+  acknowledgeSafetyNotes() {
+    const s = this.gamesState();
+    if (s.events.some((e) => e.event === 'safety_notes_acknowledged')) return this.getGames();
+    const ev = { event: 'safety_notes_acknowledged', at: this.nowIso(), date: this.today(), payload: {} };
+    s.events.push(ev);
+    this.setGamesState(s);
+    return this.getGames();
+  }
 
   getProgressionSettings(): ProgressionSettings { return sanitizeProgression(this.getSetting('progression', DEFAULT_PROGRESSION)); }
   updateProgressionSettings(patch: Partial<ProgressionSettings>): ProgressionSettings { const p = sanitizeProgression({ ...this.getProgressionSettings(), ...patch }); this.setSetting('progression', p); return p; }
@@ -216,7 +287,11 @@ export class PhaseService {
   saveProfile(patch: Partial<Profile>) {
     const next = { ...this.getProfile(), ...patch };
     const gw = goalWeightError(next.goalWeight, next.heightCm); if (gw) throw new Error(gw);
-    this.setSetting('profile', { ...this.getProfile(), ...patch }); return this.getProfile(); }
+    if (Object.prototype.hasOwnProperty.call(patch, 'weightKg')) {
+      const we = profileWeightError(next.weightKg); if (we) throw new Error(we);
+      if (next.weightKg != null && (next.weightKg as any) !== '') next.weightKg = roundKg(Number(next.weightKg));
+    }
+    this.setSetting('profile', next); return this.getProfile(); }
   latestWeight(): number | null { return this.db.get<any>("SELECT value FROM measurements WHERE kind='Weight' ORDER BY date DESC, id DESC LIMIT 1")?.value ?? this.getProfile().weightKg; }
   goalProjection(): { goal: number; date: string } | null {
     const goal = this.getProfile().goalWeight;
@@ -612,18 +687,31 @@ export class PhaseService {
         const timer: Record<number, any> = {};
         for (const d of basics) if (d.entry.data.frequency?.type === 'generator') {
           const rows = tableRows(getContent().tables['sexualwellness.timer_templates']).filter((r) => r.min_level <= t.phase);
-          if (rows.length) timer[d.entry.id] = rows[Math.floor(rng() * rows.length)];
+          if (rows.length) timer[d.entry.id] = migrateTimerTemplate(rows[Math.floor(rng() * rows.length)]);
         }
         const ids = [...session, ...take(basics)];
         if (restRule) reasons[-1] = 'rest day';
-        // QA C: no session because your library entries need equipment you haven't ticked: say which.
+        // QA C: no session because library entries or built-in tasks need equipment you haven't ticked: say which.
         let missing: string | null = null;
-        if (!restRule && !skippedForTime && !session.length && !lib.length) {
+        let missingKind: 'library' | 'items' | null = null;
+        if (!restRule && !skippedForTime && !ids.length) {
           const items = this.itemMap();
-          const blocked = this.listEntries(t.id).filter((e) => e.data?.source === 'user-library' && ['item-unavailable', 'item-missing', 'item-phase'].includes(entryIneligibleReason(e, t.phase, items) ?? ''));
-          if (blocked.length) missing = [...new Set(blocked.flatMap((e) => this.missingItemsText(e, items).split(', ')))].filter(Boolean).join(', ');
+          const blockedBy = (e: LibraryEntry) => { const r = entryIneligibleReason(e, t.phase, items); return r === 'item-unavailable' || r === 'item-missing' || r === 'item-phase' || (r === null && !this.itemsAnyOk(e, items)); };
+          const blocked = this.listEntries(t.id).filter(blockedBy);
+          const libBlocked = blocked.filter((e) => e.data?.source === 'user-library');
+          if (libBlocked.length && !lib.length) {
+            missing = [...new Set(libBlocked.flatMap((e) => this.missingItemsText(e, items).split(', ')))].filter(Boolean).join(', ');
+            if (missing) missingKind = 'library';
+          } else if (blocked.length) {
+            const would = this.dueContent(t, [...eligible, ...blocked], date, () => false);
+            const dueBlocked = would.filter((d) => blocked.some((b) => b.id === d.entry.id));
+            if (dueBlocked.length) {
+              missing = [...new Set(dueBlocked.flatMap((d) => this.missingItemsText(d.entry, items).split(', ')))].filter(Boolean).join(', ');
+              if (missing) missingKind = 'items';
+            }
+          }
         }
-        const sexMsg = restRule ? 'Rest day for sessions.' : skippedForTime ? 'Session skipped today: not enough daily time.' : missing ? `No session today: your library entries need ${missing}. Tick what you have in Items to plan them.` : ids.length ? null : 'Nothing planned today.';
+        const sexMsg = restRule ? 'Rest day for sessions.' : skippedForTime ? 'Session skipped today: not enough daily time.' : missingKind === 'library' ? `No session today: your library entries need ${missing}. Tick what you have in Items to plan them.` : missing ? `No session today: it needs ${missing}. Tick what you have in Items to plan them.` : ids.length ? null : 'Nothing planned today.';
         return { entryIds: ids, message: sexMsg, meta: { reasons, timer, session, ...(missing ? { missingItems: missing } : {}) } };
       }
       case 'lifestyle': {
@@ -644,7 +732,7 @@ export class PhaseService {
           for (const g of dueGroups(bh, date)) {
             const e = this.bodyHairEntry(t.id, g.method);
             const label = g.method === 'patch_test' ? `${methodTitle(g.method)} · ${g.areas.join(', ')}` : `${methodTitle(g.method)} · ${g.areas.join(', ')}`;
-            bhLabels[e.id] = { method: g.method, areas: g.areas, label, aftercare: g.method === 'patch_test' ? null : 'Fragrance-free moisturiser after' };
+            bhLabels[e.id] = { method: g.method, areas: g.areas, label, aftercare: g.method === 'patch_test' ? null : 'Fragrance-free moisturiser after', reminder: g.method === 'depilatory_cream' ? 'Follow the label and patch-test before every use.' : null };
             due.push({ entry: e, reason: g.method === 'patch_test' ? 'once, 48 h before the first cream session' : g.areas.map((ar) => `${ar} every ${bh.areas[ar].interval_days} d`).join(' · '), priority: 2, minutes: e.data.minutes ?? 10 });
           }
         }
@@ -680,7 +768,22 @@ export class PhaseService {
       this.changed();
       r = this.db.get<any>('SELECT * FROM day_plans WHERE track_id=? AND date=?', [trackId, date]);
     }
-    return { trackId, date, entryIds: j(r.entry_ids, []) as number[], checked: j(r.checked, []) as number[], meta: j(r.meta, {}), message: r.message as string | null, phase: r.phase as number };
+    const meta = this.migratePlanTimer(j(r.meta, {}), trackId, date);
+    return { trackId, date, entryIds: j(r.entry_ids, []) as number[], checked: j(r.checked, []) as number[], meta, message: r.message as string | null, phase: r.phase as number };
+  }
+  private migratePlanTimer(meta: any, trackId: number, date: string) {
+    if (!meta?.timer || typeof meta.timer !== 'object') return meta;
+    let changed = false;
+    const timer: Record<string, any> = {};
+    for (const [k, v] of Object.entries(meta.timer)) {
+      const next = migrateTimerTemplate(v);
+      timer[k] = next;
+      if (JSON.stringify(next) !== JSON.stringify(v)) changed = true;
+    }
+    if (!changed) return meta;
+    const out = { ...meta, timer };
+    this.db.run('UPDATE day_plans SET meta=? WHERE track_id=? AND date=?', [JSON.stringify(out), trackId, date]);
+    return out;
   }
   regenerate(trackId: number, date: string) {
     const g = this.generate(trackId, date, String(Date.now()));
@@ -838,8 +941,11 @@ export class PhaseService {
     const el = this.eligibleFor(t); const inUse = new Set(this.activeContent(t, el).act.map((x) => x.entry.id));
     // Content tasks: only those in use; swap-only alternates of programmes in use (eligibleFor already keeps level <= phase).
     let eligible = el.filter((e) => e.data?.source !== 'content' || inUse.has(e.id) || (e.data?.swapOnly && prog.programmes.includes(e.data.programme)));
-    // Meals: the same diet and allergy filter as the generator.
-    if (t.kind === 'nutrition') eligible = eligible.filter((e) => e.data?.kcal == null || this.mealOk(e, prog));
+    // Meals: same diet and allergy filter as the generator; meals already removed or swapped out today stay out of Change.
+    if (t.kind === 'nutrition') {
+      const removed = this.removedToday(trackId, date);
+      eligible = eligible.filter((e) => e.data?.kcal == null || (this.mealOk(e, prog) && !removed.includes(e.id)));
+    }
     // Your library entries stay in their own library category, at the same level, else a lower one (never above).
     if (target.data?.source === 'user-library') {
       const same = eligible.filter((e) => e.data?.source === 'user-library' && e.data?.category === target.data.category);
@@ -1119,7 +1225,7 @@ export class PhaseService {
       if (!h.steps.length && e.description) h.steps = [e.description];
     }
     const tmpl = meta?.timer?.[e.id];
-    if (tmpl) { h.extra.push({ label: 'Template', value: `${tmpl.total_min} min total · ${tmpl.cycles} cycles of ${tmpl.active_s}s active / ${tmpl.pause_s}s pause · ${tmpl.cooldown_min} min cool-down` }); h.notes.push('There is no built-in timer; use any timer and type the duration you did.'); }
+    if (tmpl) { h.extra.push({ label: 'Template', value: formatTimerTemplate(tmpl) }); h.notes.push('There is no built-in timer; use any timer and type the duration you did.'); }
     if (d.contentId === 'style.l3.outfit') { const o = this.outfitFor(date); if (o) h.extra.push({ label: 'Today', value: o.pieces.map((p: any) => p.piece ? p.piece.name : `(${p.slot}: none yet)`).join(' + ') }); }
     if (d.contentId === 'decor.l3.project') {
       const rows = tableRows(getContent().tables['decor.projects']).filter((r) => (!prog.answers.decor_style || r.style === prog.answers.decor_style) && !(prog.renting && /paint/i.test(`${r.project} ${r.materials}`)));
@@ -1131,6 +1237,7 @@ export class PhaseService {
       const m = bhMethods(getContent()).find((x) => x.id === (d.method === 'patch_test' ? CREAM : d.method));
       if (d.method === 'patch_test') h.steps = (m?.prep ?? []).filter((x: string) => /patch/i.test(x)).concat(['Wait 48 hours before the first full session; skip it if the skin reacts.']);
       else if (m) { h.steps = [...(m.prep ?? []), ...(m.steps ?? [])]; if (m.aftercare) h.extra.push({ label: 'Aftercare', value: Array.isArray(m.aftercare) ? m.aftercare.join(' ') : String(m.aftercare) }); }
+      if (d.method === 'depilatory_cream') h.notes.push('Follow the label and patch-test before every use.');
       for (const ar of meta?.bodyHair ? Object.values<any>(meta.bodyHair).find((x) => x.method === d.method)?.areas ?? [] : []) for (const n of matrixRow(getContent(), ar, d.method === 'patch_test' ? CREAM : d.method)?.notes ?? []) h.extra.push({ label: areaLabel(ar), value: n });
     }
     return h;
@@ -1245,7 +1352,7 @@ export class PhaseService {
     if (/^weight$/i.test(String(m.kind ?? '').trim())) {
       const r = parseWeightKg(m.value, unit);
       if ('error' in r) throw new Error(r.error);
-      if (!(r.kg >= WEIGHT_LOG_MIN_KG && r.kg <= WEIGHT_LOG_MAX_KG)) throw new Error(`Weight must be between ${WEIGHT_LOG_MIN_KG} and ${WEIGHT_LOG_MAX_KG} kg${/ kg$/.test(r.entered) ? '' : ` (${r.entered} is ${r.kg} kg)`}.`);
+      if (r.rawKg < WEIGHT_LOG_MIN_KG - 0.005 || r.rawKg > WEIGHT_LOG_MAX_KG + 0.005) throw new Error(`Weight must be between ${WEIGHT_LOG_MIN_KG} and ${WEIGHT_LOG_MAX_KG} kg${/ kg$/.test(r.entered) ? '' : ` (${r.entered} is ${(Math.round(r.rawKg * 100) / 100).toFixed(2)} kg)`}.`);
       value = r.kg; if (!/ kg$/.test(r.entered)) notes = [notes, `entered as ${r.entered}`].filter(Boolean).join(' · ');
       unit = 'kg';
     } else {
@@ -1357,6 +1464,7 @@ export class PhaseService {
     if (raw.targetMethod === 'estimate') for (const m of bodyInputErrors(raw.estimate ?? {})) errs.push(m);
     const b = extra.body ?? {};
     for (const [k, name] of [['heightCm', 'Height'], ['weightKg', 'Weight'], ['goalWeight', 'Goal weight']] as const) if (b[k] != null && b[k] !== '' && !Number.isFinite(Number(b[k]))) errs.push(`${name} must be a number.`);
+    const we = profileWeightError(b.weightKg); if (we) errs.push(we);
     const gw = goalWeightError(b.goalWeight, b.heightCm ?? raw.estimate?.heightCm); if (gw) errs.push(gw);
     if (errs.length) return { ok: false, errors: errs };
     const plan = mapAnswers(raw);
@@ -1395,8 +1503,9 @@ export class PhaseService {
       }
       if (extra.name != null) this.saveProfile({ name: extra.name });
       if (est) this.saveProfile({ heightCm: +raw.estimate.heightCm, weightKg: +raw.estimate.weightKg, age: +raw.estimate.age, sex: raw.estimate.sex, activity: +raw.estimate.activity, deficit: +(raw.estimate.deficit ?? 0), method: 'calculated' });
-      if (extra.body?.weightKg) this.saveProfile({ heightCm: +extra.body.heightCm || null, weightKg: +extra.body.weightKg, age: +extra.body.age || null, sex: extra.body.sex ?? null, activity: +extra.body.activity || null, goalWeight: extra.body.goalWeight ? +extra.body.goalWeight : null, method: est ? 'calculated' : 'manual' });
-      if (extra.body?.weightKg && !this.db.get("SELECT 1 FROM measurements WHERE kind='Weight' AND date=?", [today])) this.addMeasurement({ date: today, kind: 'Weight', value: +extra.body.weightKg, unit: 'kg' });
+      const hasBodyW = b.weightKg != null && b.weightKg !== '';
+      if (hasBodyW) this.saveProfile({ heightCm: +extra.body.heightCm || null, weightKg: +extra.body.weightKg, age: +extra.body.age || null, sex: extra.body.sex ?? null, activity: +extra.body.activity || null, goalWeight: extra.body.goalWeight ? +extra.body.goalWeight : null, method: est ? 'calculated' : 'manual' });
+      if (hasBodyW && !this.db.get("SELECT 1 FROM measurements WHERE kind='Weight' AND date=?", [today])) this.addMeasurement({ date: today, kind: 'Weight', value: +extra.body.weightKg, unit: 'kg' });
       if (plan.hairLengthCm && !this.db.get("SELECT 1 FROM measurements WHERE kind='Hair length' AND date=?", [today])) this.addMeasurement({ date: today, kind: 'Hair length', value: plan.hairLengthCm, unit: 'cm' });
       for (const id of extra.goalTemplates ?? []) if (!this.db.get("SELECT 1 FROM goals WHERE template_id=? AND status='active'", [id])) this.addGoal({ templateId: id });
       this.setSetting('setupDone', true);
@@ -1559,7 +1668,7 @@ export class PhaseService {
   private linkPickItem(sel: Record<string, any>, key: string, prev: any) {
     const cur = sel[key];
     const p = cur?.product_id ? getContent().products.find((x) => x.id === cur.product_id) : null;
-    const name = p ? `${p.brand} ${shortName(p)}`.trim() : cur?.custom_product ? [cur.custom_product.brand, cur.custom_product.name].filter(Boolean).join(' ') : null;
+    const name = p ? productItemName(p) : cur?.custom_product ? customProductItemName(cur.custom_product) : null;
     let itemId: number | null = null;
     if (cur && name) {
       const cid = p ? p.item ?? PICK_ITEM[selKeyFor(p)] ?? null : PICK_ITEM[key] ?? null;
@@ -1756,10 +1865,26 @@ export class PhaseService {
     const b = getContent(); const st = this.aesState(); const bundle = aestheticBundle(b, st.presetId);
     const fill = this.fillFor(bundle, this.getProgramme().answers?.skin_type ?? null);
     return {
-      presets: aestheticBundles(b).map((x) => ({ id: x.id, title: x.title, summary: x.summary, custom: x.id === CUSTOM })),
+      presets: aestheticBundles(b).map((x) => { const h = lookHairSuggest(x); return { id: x.id, title: x.title, summary: x.summary, custom: x.id === CUSTOM, hairDefault: h?.default ?? null, hairAlternates: h?.alternates ?? [] }; }),
       presetId: st.presetId, title: bundle?.title ?? null, overrides: st.overrides, chips: st.presetId ? sectionChips(bundle, st.overrides) : [],
-      changes: st.overrides.map((o) => { const f = PRESET_FIELDS.find((x) => x.area === o.area && x.field === o.field); const from = f && fill ? f.fromPreset(fill) : undefined;
-        return { area: o.area, field: o.field, label: f?.label ?? `${o.area} ${o.field}`, from: from ?? null, to: o.value, setAt: o.set_at }; }),
+      hairSuggest: bundle && bundle.id !== CUSTOM ? { look: bundle.title, ...(lookHairSuggest(bundle) ?? { default: null, alternates: [] }) } : null,
+      changes: st.overrides.map((o) => {
+        const f = PRESET_FIELDS.find((x) => x.area === o.area && x.field === o.field);
+        let from: any = f && fill ? f.fromPreset(fill) : undefined;
+        let label = f?.label ?? `${o.area} ${o.field}`;
+        if (o.area === 'body_hair' && o.field.startsWith('areas.')) {
+          const ar = o.field.slice('areas.'.length);
+          label = areaLabel(ar);
+          const lookPreset = bundle?.body_hair?.preset;
+          if (lookPreset) {
+            const base = configFromPreset(b, lookPreset, null, this.today()).areas[ar];
+            const ov = bundle.body_hair.areas?.[ar];
+            const a = ov ? { ...base, ...ov } : base;
+            from = a ? { goal: a.goal, method: a.method, interval_days: a.interval_days } : null;
+          }
+        } else if (o.area === 'body_hair' && o.field === 'preset') { label = 'Body hair preset'; from = bundle?.body_hair?.preset ?? null; }
+        return { area: o.area, field: o.field, label, from: from ?? null, to: o.value, setAt: o.set_at };
+      }),
     };
   }
   /** What a preset fills in setup (Custom: nothing). Safety, calorie floor, body stats and schedule are never filled. */

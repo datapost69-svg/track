@@ -1,7 +1,8 @@
 // Pass 5: aesthetic presets (spec aesthetic-presets.md, content aesthetic-presets.md).
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
 import { getContent } from '../src/core/content';
-import { aestheticBundles, aestheticBundle, migratePresetId, presetFill, planSwitch, withOverride, effectiveBundle, sectionChips, appHairPreset, CUSTOM } from '../src/core/aesthetic';
+import { aestheticBundles, aestheticBundle, migratePresetId, presetFill, planSwitch, withOverride, effectiveBundle, sectionChips, appHairPreset, lookHairSuggest, formatChangeValue, CUSTOM } from '../src/core/aesthetic';
 import { makeService } from './helpers';
 
 const b = getContent();
@@ -36,6 +37,15 @@ describe('aesthetic presets: content and model', () => {
   });
   it('content hair ids map to the app hair goals', () => {
     for (const x of aestheticBundles(b).filter((x) => x.id !== CUSTOM)) expect(appHairPreset(x.hair.default), x.hair.default).toBeTruthy();
+  });
+  it('each look (except Custom) has a default and two alternate hairstyles that map to app hair goals', () => {
+    for (const x of aestheticBundles(b).filter((x) => x.id !== CUSTOM)) {
+      const h = lookHairSuggest(x)!;
+      expect(h.default, x.id).toBeTruthy();
+      expect(h.alternates, x.id).toHaveLength(2);
+      expect(h.alternates, x.id).not.toContain(h.default);
+    }
+    expect(lookHairSuggest(aestheticBundle(b, CUSTOM))).toBeNull();
   });
   it('overrides: one per field, newest wins, the preset value removes it; switch keep vs fresh', () => {
     const cf = aestheticBundle(b, 'aes.classic_femboy')!; const tw = aestheticBundle(b, 'aes.twink')!;
@@ -110,5 +120,60 @@ describe('aesthetic presets: service', () => {
   it('makeup is a lifestyle area option', async () => {
     const { svc } = await makeService(D, '');
     expect(svc.setupQuestions().questions.find((q: any) => q.id === 'q.lifestyle_areas')!.options).toContain('makeup');
+  });
+
+  it('aesthetic and setup fill expose each look\'s two alternate hairstyles', async () => {
+    const { svc } = await makeService(D, '');
+    const a = svc.aesthetic();
+    for (const p of a.presets.filter((x: any) => !x.custom)) {
+      expect(p.hairDefault, p.id).toBeTruthy();
+      expect(p.hairAlternates, p.id).toHaveLength(2);
+    }
+    const fill = svc.presetSetupFill('aes.classic_femboy', 'oily')!;
+    expect(fill.hairPreset).toBeTruthy();
+    expect(fill.hairAlternates).toHaveLength(2);
+    expect(fill.hairAlternates).not.toContain(fill.hairPreset);
+    svc.applySetup({ ...base, ...fill.answers }, { itemIds: [], hairPreset: fill.hairPreset, goalTemplates: fill.goalTemplates, aestheticPreset: 'aes.classic_femboy' });
+    expect(svc.aesthetic().hairSuggest).toMatchObject({ look: 'Classic femboy', default: fill.hairPreset, alternates: fill.hairAlternates });
+  });
+
+  it('adding another style in setup is recorded as an override and a later keep-switch keeps it', async () => {
+    const { svc } = await makeService(D, '');
+    const fill = svc.presetSetupFill('aes.classic_femboy', 'oily')!;
+    const dirs = [...(fill.answers['q.style_direction'] ?? []), 'twink'];
+    svc.applySetup({ ...base, ...fill.answers, 'q.style_direction': dirs }, { itemIds: [], hairPreset: fill.hairPreset, goalTemplates: fill.goalTemplates, aestheticPreset: 'aes.classic_femboy' });
+    const a = svc.aesthetic();
+    expect(a.overrides.some((o: any) => o.area === 'style' && o.field === 'direction')).toBe(true);
+    expect(a.chips.find((c: any) => c.section === 'style')!.label).toMatch(/Classic femboy · \d+ change/);
+    const style = a.overrides.find((o: any) => o.area === 'style' && o.field === 'direction');
+    expect(style!.value).toEqual([...dirs].sort());
+    svc.setAesthetic('aes.twink', 'keep');
+    expect((svc.getSetting('questionnaire', {}) as any)['q.style_direction'].sort()).toEqual([...dirs].sort());
+    expect(svc.aesthetic().overrides.some((o: any) => o.area === 'style' && o.field === 'direction')).toBe(true);
+  });
+  it('Show changes for a body-hair area is a readable label and values, not [object Object]', async () => {
+    const { svc } = await makeService(D, '');
+    const fill = svc.presetSetupFill('aes.twink', 'oily')!;
+    svc.applySetup({ ...base, ...fill.answers }, { itemIds: [], hairPreset: fill.hairPreset, goalTemplates: fill.goalTemplates, aestheticPreset: 'aes.twink' });
+    svc.stepBodyHairInterval('armpits', 'more');
+    const ch = svc.aesthetic().changes.filter((c: any) => c.area === 'body_hair');
+    expect(ch.length).toBeGreaterThan(0);
+    for (const c of ch) {
+      expect(c.label).not.toMatch(/areas\./);
+      expect(String(c.label)).not.toBe('[object Object]');
+      expect(formatChangeValue(c.from)).not.toBe('[object Object]');
+      expect(formatChangeValue(c.to)).not.toBe('[object Object]');
+      expect(formatChangeValue(c.to)).toMatch(/every \d+ days?/);
+    }
+  });
+});
+
+describe('Look chips stay mounted', () => {
+  it('LookCard uses a stable section key and passes refresh so a Reset toast is not unmounted', () => {
+    const src = fs.readFileSync('src/renderer/views/Aesthetic.tsx', 'utf8');
+    expect(src).not.toMatch(/key=\{\`\$\{c\.section\}-\$\{k\}\`\}/);
+    expect(src).toMatch(/key=\{c\.section\}/);
+    expect(src).toMatch(/refresh=\{k\}/);
+    expect(src).toMatch(/useEffect\(\(\) => \{ load\(\); \}, \[refresh\]\)/);
   });
 });

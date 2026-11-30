@@ -12,7 +12,7 @@ describe('content parser', () => {
   });
   it('parses the bundled programme content with the README totals', () => {
     const b = getContent();
-    expect(b.programmes.map((p) => p.id).sort()).toEqual(['aesthetic-presets', 'body-goals', 'body-hair', 'body-hair-maintenance', 'decor', 'fitness', 'goals', 'hair-presets', 'haircare', 'makeup', 'nutrition', 'posture-gait', 'questionnaire', 'sexual-wellness', 'skincare', 'skincare-products', 'style', 'swap-alternatives', 'voice']);
+    expect(b.programmes.map((p) => p.id).sort()).toEqual(['achievements', 'aesthetic-presets', 'body-goals', 'body-hair', 'body-hair-maintenance', 'bpm', 'decor', 'fitness', 'game-modes', 'goals', 'hair-presets', 'haircare', 'makeup', 'nutrition', 'posture-gait', 'questionnaire', 'sexual-wellness', 'skincare', 'skincare-products', 'style', 'swap-alternatives', 'voice']);
     expect(b.items.length).toBe(85);
     expect(b.tasks.length).toBe(125 + 14); // + makeup.md levels
     expect(b.swapGroups.length).toBe(27);

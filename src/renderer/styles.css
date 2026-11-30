@@ -1,5 +1,27 @@
 /* ---------- Themes ---------- */
-:root, [data-theme="rose"] {
+/* ---------- Crimson (proposed default) ----------
+   Drop-in for src/renderer/styles.css. Same token set as Rose/Lilac/Night plus
+   a few Crimson-only tokens (--edge, --over, --ok, --badge*, --pulse, --hero-*).
+   Rose/Lilac/Night keep working: every new token has a fallback at the use site.
+   ORDER MATTERS: put this block BEFORE the Rose block, and change Rose's selector from
+   `:root, [data-theme="rose"]` to `[data-theme="rose"]` (same specificity as :root, so
+   whichever comes later wins on <html data-theme="rose">). */
+:root, [data-theme="crimson"] {
+  --bg: #22070f; --bg2: #3b0c1a; --card: #3a0f1b; --card2: #461521; --line: #5f2232; --text: #fbeedd; --muted: #e0adb7; --soft: #4f1826;
+  --accent: #ff97b8; --accent-2: #ffb2c9; --accent-ink: #2a0812;
+  --t-nutrition: #f2a27e; --t-fitness: #c4a3ff; --t-sexual: #ff5c86; --t-lifestyle: #ecc27c; --t-custom: #8cc7c2;
+  --blocked: #30101a; --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px rgba(10, 0, 4, .45);
+  --grain-opacity: .06;
+}
+/* Crimson-only tokens: scoped so they never leak into Rose/Lilac/Night through :root.
+   `html[...]` (0,1,1) beats the later `:root { --display: Fraunces }` block (0,1,0). */
+html[data-theme="crimson"] {
+  --edge: #b9737f; --over: #ffb199; --ok: #9ac39a;
+  --badge-bg: #fbeedd; --badge-ink: #5a0f22; --pulse: #ff5c86;
+  --hero-a: #5c1126; --hero-b: #3a0f1b;
+  --display: "Oswald Variable", "Oswald", "Arial Narrow", sans-serif;
+}
+[data-theme="rose"] {
   --bg: #fbf2ee; --bg2: #f7e6e4; --card: #fffaf8; --card2: #fdf1ef; --line: #f0dcd8; --text: #3b2232; --muted: #94798a; --soft: #f8e9e7;
   --accent: #8e2f5c; --accent-2: #b44f7f; --accent-ink: #fff;
   --t-nutrition: #f2b49b; --t-fitness: #e597a8; --t-sexual: #b8a0dc; --t-lifestyle: #efc98d; --t-custom: #97c4c6;
@@ -176,8 +198,12 @@ tbody tr { transition: background .15s; } tbody tr:hover td { background: color-
 .days { display: inline-flex; gap: 3px; }
 .days button { width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 11px; }
 .days button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.swatch { width: 86px; height: 56px; border-radius: 14px; border: 2px solid transparent; cursor: pointer; display: flex; align-items: flex-end; padding: 6px; font-size: 11px; box-shadow: var(--shadow); }
-.swatch.on { border-color: var(--accent); }
+.theme-swatch { width: 112px; height: 72px; border-radius: 14px; border: 2px solid transparent; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 3px; padding: 8px 10px; font-size: 12px; font-weight: 600; box-shadow: var(--shadow); position: relative; }
+.theme-swatch:hover { filter: brightness(1.05); }
+.theme-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.theme-swatch .ts-name { text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.theme-swatch .ts-default { position: absolute; top: 6px; left: 8px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--badge-bg, #fff); color: var(--badge-ink, #3b2232); }
+
 
 /* ======================= Pass 3: warm Today ======================= */
 .today { max-width: 1180px; }
@@ -332,3 +358,35 @@ a { color: var(--accent); }
 .wday.today { outline: 2px solid var(--accent); }
 .wday .fit { margin-top: 6px; padding: 6px 9px; border-radius: 12px; background: color-mix(in srgb, var(--t-fitness) 28%, var(--card)); font-size: 12px; }
 .wday .sex { margin-top: 6px; padding: 6px 9px; border-radius: 12px; background: color-mix(in srgb, var(--t-sexual) 28%, var(--card)); font-size: 12px; }
+
+/* Condensed display face: tighter, upright, no Fraunces axes. */
+[data-theme="crimson"] h1, [data-theme="crimson"] .hero-dow, [data-theme="crimson"] .today-date .dow,
+[data-theme="crimson"] .setup .big, [data-theme="crimson"] .brand { font-weight: 600; letter-spacing: .01em; text-transform: uppercase; font-variation-settings: normal; }
+/* Card titles stay in DM Sans (Project Lead decision 6, 30 Nov): Oswald is for page and section titles only. */
+[data-theme="crimson"] h2, [data-theme="crimson"] .btitle { font-family: var(--body); font-weight: 600; letter-spacing: 0; font-variation-settings: normal; }
+/* Large numerals keep the condensed face (not titles, not uppercase). */
+[data-theme="crimson"] .stat .val, [data-theme="crimson"] .streak { font-weight: 500; letter-spacing: .01em; font-variation-settings: normal; }
+[data-theme="crimson"] .brand { color: var(--text); display: flex; align-items: center; gap: 8px; }
+[data-theme="crimson"] .brand::before { content: ""; width: 18px; height: 16px; flex: none; background: var(--pulse);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'><path d='M9 15.5S.8 10.6.8 5.2A4.3 4.3 0 0 1 9 3.3a4.3 4.3 0 0 1 8.2 1.9C17.2 10.6 9 15.5 9 15.5Z'/></svg>") center / contain no-repeat; }
+/* Hero: maroon gradient with a pulse line instead of beige/lilac blobs. */
+[data-theme="crimson"] .hero { background:
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='120' viewBox='0 0 600 120'><path d='M0 70h170l14-26 16 52 18-86 16 80 12-20h354' fill='none' stroke='%23ff5c86' stroke-opacity='.28' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/></svg>") right 40px bottom 6px / 600px 120px no-repeat,
+  linear-gradient(135deg, var(--hero-a), var(--hero-b)); border: 1px solid var(--line); }
+/* Track blocks: a lighter tint than the shared 22% so warm tracks don't go brown on maroon. */
+[data-theme="crimson"] .block { background: color-mix(in srgb, var(--tc) 15%, var(--card)); }
+[data-theme="crimson"] .hero .b1 { color: color-mix(in srgb, var(--t-sexual) 22%, transparent); }
+[data-theme="crimson"] .hero .b2 { color: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* Hard-coded colours that fail on dark crimson, routed through tokens. */
+.ring .ring-over { stroke: var(--over, #d96b5f); }
+.hero-figs .rem.over { color: var(--over, #c5554a); }
+.pill.ok { background: color-mix(in srgb, var(--ok, #9ac39a) 35%, var(--card)); }
+/* Interactive borders (WCAG 1.4.11): only Crimson defines --edge; others keep --line. */
+input, select, textarea { border-color: var(--edge, var(--line)); }
+button { border-color: var(--edge, var(--line)); }
+button.ghost, button.primary, button.tab.on { border-color: transparent; }
+[data-theme="crimson"] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* App-wide reduced motion, all themes (Project Lead decision 4, 30 Nov): follows the OS setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

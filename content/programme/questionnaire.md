@@ -481,7 +481,7 @@ Run at first launch; every answer editable later in Settings. Question ids are r
     [
       "q.pelvic_symptoms",
       "true",
-      "pelvic floor strengthening locked; reverse Kegel and timer locked; line: 'See a GP or pelvic health physiotherapist first.'"
+      "pelvic floor strengthening locked; reverse Kegel and paced sessions (sw.l3.timer) locked; line: 'See a GP or pelvic health physiotherapist first.'"
     ],
     [
       "q.gear_materials",

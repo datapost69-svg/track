@@ -58,21 +58,28 @@ const PROG_AREA: Record<string, string> = { 'body-hair-maintenance': 'body-hair'
  * What a preset fills in setup: lifestyle areas, style direction, room style, voice, hair goal, body-hair preset,
  * makeup and goals. Never the safety questions, calorie floor, body stats or schedule. Custom fills nothing.
  */
-export function presetFill(eff: any, skinType?: string | null): { answers: Record<string, any>; hairPreset: string | null; goalTemplates: string[]; bodyHairPreset: string | null; makeup: { on: boolean; level: number | null }; products: Record<string, string> } | null {
+export function lookHairSuggest(eff: any): { default: string | null; alternates: string[] } | null {
+  if (!eff?.hair) return null;
+  const alts = (Array.isArray(eff.hair.alternates) ? eff.hair.alternates : []).map((id: string) => appHairPreset(id)).filter((id: string | null): id is string => !!id);
+  return { default: appHairPreset(eff.hair.default), alternates: alts };
+}
+
+export function presetFill(eff: any, skinType?: string | null): { answers: Record<string, any>; hairPreset: string | null; hairAlternates: string[]; goalTemplates: string[]; bodyHairPreset: string | null; makeup: { on: boolean; level: number | null }; products: Record<string, string> } | null {
   if (!eff?.lifestyle) return null;
   const areas = new Set<string>((eff.lifestyle.programmes ?? []).filter((p: any) => p.on).map((p: any) => PROG_AREA[p.programme] ?? p.programme));
   if (eff.lifestyle.voice?.on) areas.add('voice');
   if (eff.makeup?.enabled) areas.add('makeup'); else areas.delete('makeup');
   if (Array.isArray(eff.lifestyle.areas_on)) { areas.clear(); for (const x of eff.lifestyle.areas_on) areas.add(x); } // the user's own list (override)
   const answers: Record<string, any> = { 'q.lifestyle_areas': [...areas] };
-  if (eff.style?.direction) answers['q.style_direction'] = [eff.style.direction];
+  if (eff.style?.direction) answers['q.style_direction'] = Array.isArray(eff.style.direction) ? [...eff.style.direction] : [eff.style.direction];
   if (eff.decor?.style?.key) answers['q.decor_style'] = eff.decor.style.key;
   answers['q.voice_goal'] = eff.lifestyle.voice?.on ? (String(eff.lifestyle.voice.goal ?? '').replace(/^goal\.voice_/, '') || 'softer') : 'skip';
   const goals = [...(eff.body?.goal_templates ?? [])];
   const st = skinType && skinType !== 'not_sure' ? skinType : 'normal';
   const prod: Record<string, string> = {};
   for (const [cat, v] of Object.entries<any>(eff.skincare?.product_defaults_by_skin_type?.[st] ?? {})) if (v?.default) prod[cat] = v.default;
-  return { answers, hairPreset: appHairPreset(eff.hair?.default), goalTemplates: goals, bodyHairPreset: eff.body_hair?.preset ?? null, makeup: { on: !!eff.makeup?.enabled, level: eff.makeup?.level ?? null }, products: prod };
+  const hair = lookHairSuggest(eff);
+  return { answers, hairPreset: hair?.default ?? null, hairAlternates: hair?.alternates ?? [], goalTemplates: goals, bodyHairPreset: eff.body_hair?.preset ?? null, makeup: { on: !!eff.makeup?.enabled, level: eff.makeup?.level ?? null }, products: prod };
 }
 
 /** Section chip: the preset name, or Custom, plus the number of changes (overrides) in that section. */
@@ -108,14 +115,28 @@ export function withOverride(bundle: Bundle | null, overrides: Override[], area:
   return [...rest, { area, field, value, set_at: now }];
 }
 
+/** Readable text for Show changes: objects (e.g. a body-hair area) become "goal, method, every N days", never "[object Object]". */
+export function formatChangeValue(v: any): string {
+  if (v == null || v === '') return 'none';
+  if (Array.isArray(v)) return v.length ? v.map(formatChangeValue).join(', ') : 'none';
+  if (typeof v === 'object') {
+    if ('goal' in v || 'method' in v || 'interval_days' in v) {
+      return [v.goal, v.method, v.interval_days != null ? `every ${v.interval_days} day${v.interval_days === 1 ? '' : 's'}` : null]
+        .filter((x) => x != null && x !== '').map((x) => String(x).replace(/_/g, ' ')).join(', ') || 'none';
+    }
+    return Object.entries(v).map(([k, val]) => `${String(k).replace(/_/g, ' ')}: ${formatChangeValue(val)}`).join(', ') || 'none';
+  }
+  return String(v).replace(/_/g, ' ');
+}
+
+const sorted = (x: any) => (Array.isArray(x) ? [...x].map(String).sort() : []);
 /**
  * The preset-controlled settings, read from the effective bundle and from the app's setup answers, so editing one
  * in setup or Settings becomes an override (and setting it back to the preset's value removes the override).
  */
-const sorted = (x: any) => (Array.isArray(x) ? [...x].map(String).sort() : []);
 export const PRESET_FIELDS: { area: string; field: string; label: string; fromPreset: (fill: NonNullable<ReturnType<typeof presetFill>>) => any; fromApp: (answers: Record<string, any>, extra: any) => any }[] = [
   { area: 'lifestyle', field: 'areas_on', label: 'Lifestyle areas', fromPreset: (f) => sorted(f.answers['q.lifestyle_areas']), fromApp: (a) => sorted(a['q.lifestyle_areas']) },
-  { area: 'style', field: 'direction', label: 'Style direction', fromPreset: (f) => f.answers['q.style_direction']?.[0] ?? null, fromApp: (a) => (Array.isArray(a['q.style_direction']) ? a['q.style_direction'][0] : a['q.style_direction']) ?? null },
+  { area: 'style', field: 'direction', label: 'Style direction', fromPreset: (f) => sorted(f.answers['q.style_direction']), fromApp: (a) => sorted(Array.isArray(a['q.style_direction']) ? a['q.style_direction'] : a['q.style_direction'] != null ? [a['q.style_direction']] : []) },
   { area: 'decor', field: 'style.key', label: 'Room style', fromPreset: (f) => f.answers['q.decor_style'] ?? null, fromApp: (a) => a['q.decor_style'] ?? null },
   { area: 'hair', field: 'default', label: 'Haircut', fromPreset: (f) => f.hairPreset, fromApp: (_a, e) => e?.hairPreset ?? null },
   { area: 'body', field: 'goal_templates', label: 'Goals', fromPreset: (f) => sorted(f.goalTemplates), fromApp: (_a, e) => sorted(e?.goalTemplates) },

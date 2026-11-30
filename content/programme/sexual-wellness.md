@@ -1,6 +1,6 @@
 # Sexual wellness (non-explicit)
 
-Sexual track, built-in content only. Scope: pelvic floor programme, a timer structure for stamina/control sessions (parameters only), recovery/rest, hygiene, and gear care by material. No sexual instructions, techniques or descriptions are included; everything else the spec lists for this track comes from user-authored protocol cards (IDEAS item 8). The timer generator attaches a user card to the 'Active' interval if one is selected.
+Sexual track, built-in content only. Scope: pelvic floor programme, a beat-counted interval structure for stamina/control sessions (parameters only; no countdown), recovery/rest, hygiene, and gear care by material. No sexual instructions, techniques or descriptions are included; everything else the spec lists for this track comes from user-authored protocol cards (IDEAS item 8). The session generator attaches a user card to the 'Active' interval if one is selected.
 
 Overtraining and pain: more squeezing is not always better. An over-active pelvic floor can cause pelvic pain and urgency; relaxation (reverse Kegels) is part of every level. Stop on pain, pelvic or genital discomfort, leaking, or symptoms getting worse; see a GP or pelvic health physiotherapist.
 
@@ -38,12 +38,12 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
     },
     {
       "id": "sw.timer",
-      "name": "In-app timer",
+      "name": "In-app beat counter (BPM player)",
       "category": "sexual-wellness",
       "track": "sexual",
       "min_phase": 1,
       "optional": false,
-      "notes": "Virtual."
+      "notes": "Virtual. Id kept for stability; counts beats and rounds, no countdown."
     },
     {
       "id": "sw.mild_soap",
@@ -329,7 +329,7 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
     },
     {
       "level": 3,
-      "name": "Timed sessions and recovery",
+      "name": "Paced sessions and recovery",
       "entry": {
         "track": "sexual",
         "phase": 3,
@@ -338,7 +338,7 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
       "tasks": [
         {
           "id": "sw.l3.timer",
-          "title": "Timed session (stamina/control timer)",
+          "title": "Paced session (beat-counted intervals)",
           "frequency": {
             "type": "generator",
             "table": "sexualwellness.timer_templates"
@@ -351,11 +351,11 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
             "all": true
           },
           "how_to": [
-            "App picks a timer template for the current level (no repeat of yesterday's).",
-            "Timer runs active and pause intervals, then a cool-down.",
-            "Log completion, duration, comfort 1–5, notes."
+            "App picks a template for the current level (no repeat of yesterday's).",
+            "The beat player counts Active and Pause beats each round at the bpm.library_rhythm tempo, then a cool-down of slow breaths (bpm.reverse_relax); counts go up and the session runs until you stop.",
+            "Log completion, rounds completed, comfort 1–5, notes."
           ],
-          "why": "Structured intervals with planned pauses make stamina/control practice measurable.",
+          "why": "Beat-counted intervals with planned pauses make stamina/control practice measurable without a clock.",
           "mistakes": [
             "Skipping pauses.",
             "Extending past the template when comfort is low."
@@ -375,7 +375,7 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
             "all": true
           },
           "how_to": [
-            "At least 2 days a week with no timed session (app default, adjustable).",
+            "At least 2 days a week with no paced session (app default, adjustable).",
             "Pelvic floor basics may continue."
           ],
           "why": "Recovery days prevent overuse and soreness.",
@@ -509,76 +509,83 @@ Overtraining and pain: more squeezing is not always better. An over-active pelvi
 }
 ```
 
-## Timer templates
+## Paced-session templates (beat-counted)
 
 ```json
 {
   "block": "table",
   "id": "sexualwellness.timer_templates",
-  "note": "Timer parameters only. Labels shown in UI: 'Active', 'Pause', 'Cool-down'. Content of the active interval comes from user-authored cards, never from the app. All figures are app defaults, not clinical.",
+  "note": "Id kept for stability; these are beat-counted interval templates, not timers. Labels shown in UI: 'Active', 'Pause', 'Cool-down'. Active and Pause are counted in beats at the tempo of bpm_pattern (bpm.library_rhythm level); the cool-down is counted in slow breaths (bpm.reverse_relax, 10 beats per breath). Counts go up; nothing counts down; the session runs until the user stops. estimated_minutes is an estimate only. Content of the active interval comes from user-authored cards, never from the app. All figures are app defaults, not clinical.",
   "columns": [
     "id",
     "min_level",
-    "total_min",
-    "active_s",
-    "pause_s",
-    "cycles",
-    "cooldown_min"
+    "bpm_pattern",
+    "active_beats",
+    "pause_beats",
+    "rounds",
+    "cooldown_breaths",
+    "estimated_minutes"
   ],
   "rows": [
     [
       "t1",
       3,
-      10,
-      120,
-      60,
+      "bpm.library_rhythm.l3",
+      128,
+      64,
       3,
-      2
+      12,
+      11.3
     ],
     [
       "t2",
       3,
-      15,
-      180,
-      60,
+      "bpm.library_rhythm.l4",
+      192,
+      64,
       3,
-      3
+      15,
+      13.8
     ],
     [
       "t3",
       3,
-      20,
-      240,
-      90,
+      "bpm.library_rhythm.l4",
+      256,
+      96,
       3,
-      3
+      15,
+      18.0
     ],
     [
       "t4",
       4,
-      25,
-      300,
-      90,
+      "bpm.library_rhythm.l5",
+      320,
+      96,
       3,
-      4
+      18,
+      19.9
     ],
     [
       "t5",
       4,
-      30,
-      300,
-      120,
+      "bpm.library_rhythm.l6",
+      384,
+      128,
       4,
-      4
+      18,
+      28.6
     ],
     [
       "t6",
       4,
-      40,
-      420,
-      120,
+      "bpm.library_rhythm.l7",
+      512,
+      160,
       4,
-      5
+      20,
+      34.6
     ]
   ]
 }

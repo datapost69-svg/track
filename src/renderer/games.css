@@ -1,0 +1,121 @@
+/* Games section (sexual track only). Proposed CSS for Engineer; uses Crimson tokens with fallbacks. */
+.track-subnav { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+.seg button { border: 0; padding: 5px 16px; background: transparent; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.games { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.games h2 .opt-tag { font-family: var(--body); font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: .04em; margin-left: 8px; text-transform: none; }
+
+/* Tile grid (30 Nov revision): 2 columns of square art tiles, each in a dusty-rose frame. */
+.games { --frame: #b3466c; --frame-ink: #fff; --tile-title: #fff; --bar-track: #5a0f22; }
+.games > .card:first-child { min-width: 0; }
+.games > .card:last-child { position: sticky; top: 0; }
+.sec-h { font: 700 34px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--text); margin: 0; display: flex; align-items: center; gap: 10px; }
+.sec-h em { font-style: normal; color: var(--accent); }
+.sec-h svg { width: 26px; height: 24px; flex: none; color: var(--pulse, #ff5c86); }
+.sec-rule { width: 56px; height: 4px; border-radius: 4px; background: var(--accent); margin: 10px 0 8px; }
+.tile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.gframe { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 14px; border-radius: 22px; border: 0; background: var(--frame); color: var(--frame-ink); text-align: left; cursor: pointer; box-shadow: var(--shadow); font: inherit; transition: transform .15s; }
+.gframe:hover { transform: translateY(-2px); background: var(--frame); }
+.gframe:focus-visible, .gframe.on { outline: 3px solid var(--text); outline-offset: 3px; }
+.gtile { position: relative; display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--art) center / cover no-repeat, #1a0409; }
+.gtile::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(15, 2, 6, .7) 70%, rgba(15, 2, 6, .95) 100%); }
+.gtile .gname { position: absolute; left: 16px; bottom: 14px; right: 96px; font: 700 30px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--tile-title); }
+.gtile .zcode { position: absolute; right: 12px; bottom: 12px; font: 600 26px/1 var(--display); letter-spacing: .03em; padding: 6px 11px 5px; border-radius: 10px; background: var(--badge-bg, #fbeedd); color: var(--badge-ink, #5a0f22); }
+.gframe .gdesc { display: block; font-size: 13px; line-height: 1.35; padding: 2px 6px 0; }
+.gframe .gfact { display: block; font-size: 12px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.gframe .glevel { display: flex; align-items: center; gap: 8px; padding: 2px 6px 0; font-size: 12px; font-weight: 600; }
+.gframe .gbar { flex: 1; height: 6px; border-radius: 4px; background: var(--bar-track); overflow: hidden; }
+.gframe .gbar > i { display: block; height: 100%; background: var(--frame-ink); border-radius: 4px; }
+.gframe .lvl { font: 600 12px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.zbadge { font: 600 22px/1 var(--display); letter-spacing: .03em; padding: 5px 9px 4px; border-radius: 9px; background: var(--badge-bg); color: var(--badge-ink); }
+.lvl-note { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.ach { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--soft); font-size: 12px; }
+.ach svg { width: 16px; height: 15px; flex: none; }
+
+/* BPM player */
+.bpm { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.bpm-head { align-self: stretch; display: flex; align-items: center; gap: 8px; }
+.bpm-head { gap: 10px; }
+.bpm-head h2 { font: 700 26px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+.bpm-head h2 em { font-style: normal; color: var(--accent); }
+.bpm-dial { position: relative; width: 236px; height: 236px; display: grid; place-items: center; }
+.bpm-dial svg { position: absolute; inset: 0; overflow: visible; }
+.bpm-dial .track { fill: none; stroke: var(--soft); stroke-width: 8; }
+.bpm-dial .prog { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.bpm-dial .pulse { fill: none; stroke: var(--pulse); stroke-width: 3; opacity: 0; transform-origin: 50% 50%; }
+.bpm-num { text-align: center; line-height: .9; }
+.bpm-num b { display: block; font: 600 92px/0.9 var(--display); font-variant-numeric: tabular-nums; color: var(--text); letter-spacing: -.01em; }
+.bpm-num span { font: 500 13px/1 var(--display); letter-spacing: .2em; color: var(--muted); }
+.bpm-dial .bpm-num svg.heart { position: static; width: 22px; height: 20px; margin: 8px auto 0; display: block; }
+.beats { display: flex; gap: 8px; }
+.beats i { width: 9px; height: 9px; border-radius: 50%; background: var(--soft); border: 1.5px solid var(--edge, var(--line)); }
+.beats i.on { background: var(--pulse); border-color: var(--pulse); }
+.nudge { display: flex; align-items: center; gap: 8px; }
+.nudge button { min-width: 48px; height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nudge .tap { min-width: 92px; height: 52px; border-radius: 16px; font: 600 16px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; background: var(--card2); }
+.nudge .tap.pressed { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.bpm-go { display: flex; gap: 10px; align-self: stretch; }
+.bpm-go button { flex: 1; height: 46px; font-size: 15px; font-weight: 600; }
+.bpm-meta { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bpm-meta div { background: var(--card2); border-radius: 12px; padding: 8px 10px; }
+.bpm-meta small { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.bpm-meta b { font: 500 18px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.tap-hint { font-size: 12px; color: var(--muted); min-height: 16px; text-align: center; }
+.tap-hint b { color: var(--accent); }
+.kbd { font: 600 10.5px/1 var(--body); padding: 2px 5px; border-radius: 5px; border: 1px solid var(--edge, var(--line)); color: var(--muted); }
+.keys { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; }
+/* running: ring pulses once per beat */
+.bpm.running .pulse { animation: beat var(--beat, .652s) ease-out infinite; }
+@keyframes beat { 0% { opacity: .9; transform: scale(.9); stroke-width: 5; } 100% { opacity: 0; transform: scale(1.12); stroke-width: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bpm.running .pulse { animation: none; opacity: 0; }
+  .bpm.running .beats i.on { outline: 2px solid var(--pulse); outline-offset: 2px; }
+}
+
+/* Hold stopwatch */
+.hold { display: flex; flex-direction: column; gap: 12px; }
+.hold-time { font: 600 64px/1 var(--display); font-variant-numeric: tabular-nums; text-align: center; }
+.hold-time small { font-size: 30px; color: var(--muted); }
+.pb { display: flex; justify-content: center; gap: 8px; }
+.pb .pill { background: var(--card2); color: var(--text); }
+.pb .pill.best { background: var(--badge-bg); color: var(--badge-ink); font-weight: 600; }
+.hist { display: flex; align-items: flex-end; gap: 6px; height: 64px; padding: 0 4px; border-bottom: 1px solid var(--line); position: relative; }
+.hist i { flex: 1; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--accent) 65%, var(--card2)); }
+.hist i.now { background: var(--accent); }
+.hist .pbline { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--badge-bg); }
+.hist .pbline span { position: absolute; right: 0; top: -18px; font-size: 10.5px; color: var(--muted); }
+
+/* Tile art (Vite resolves these from this CSS file). */
+.gtile.z1 { --art: url('./art/tile-z1-beat.svg'); }
+.gtile.z2 { --art: url('./art/tile-z2-hold.svg'); }
+.gtile.z3 { --art: url('./art/tile-z3-count.svg'); }
+.gtile.z4 { --art: url('./art/tile-z4-maxhold.svg'); }
+.gtile.z5 { --art: url('./art/tile-z5-tower.svg'); }
+.gtile.z6 { --art: url('./art/tile-z6-daily.svg'); }
+
+/* Card titles stay in DM Sans (Project Lead decision 6); the pink last word stays. */
+.bpm-head h2, .hold-head h2 { font: 600 20px/1.1 var(--body); text-transform: none; letter-spacing: 0; }
+/* Sound / visual-only toggles */
+.bpm-opts { align-self: stretch; display: flex; gap: 8px; }
+.bpm-opts .opt-t { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; padding: 7px 10px; }
+.bpm-opts .opt-t.on { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+
+@media (max-width: 1179px) {
+  .games { grid-template-columns: 1fr; }
+  .games > .card:last-child { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gframe:hover { transform: none; }
+}
+
+.ach-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.safety-ack { margin: 8px 0 0; }
+.safety-ack .linkish, button.linkish { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.session-log { display: flex; flex-direction: column; gap: 10px; }
+.session-log .comfort { display: inline-flex; gap: 4px; }
+.enable-row { margin: 8px 0; gap: 8px; }
+.daily-blocks { margin: 8px 0 12px; padding-left: 1.2em; }
+.daily-blocks li.done { color: var(--muted); text-decoration: line-through; }
+.daily-blocks li.now { font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

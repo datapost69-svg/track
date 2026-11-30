@@ -84,4 +84,31 @@ describe('replacement via service', () => {
       for (const id of p.entryIds) expect(svc.listEntries(fit.id).find((e) => e.id === id)!.requiredItemIds).not.toContain(mat.id);
     }
   });
+
+  it('Change (same sub-category) does not bring back a meal removed or swapped out earlier that day', async () => {
+    const { svc } = await makeService('2026-03-04');
+    svc.applySetup({ 'q.tracks_on': ['nutrition','fitness','sexual','lifestyle'], 'q.time_per_day': 0, 'q.lifestyle_areas': ['skincare'], 'q.skin_type': 'dry', 'q.skin_concerns': ['none'], 'q.skin_conditions': false, 'q.fitness_level': 'mostly_inactive', 'q.fitness_limits': ['none'], 'q.diet': 'omnivore', 'q.eating_disorder': false, 'q.cal_floor': 1500, targetMethod: 'manual', 'q.cal_target': 1700, 'q.pelvic_symptoms': false, 'q.gear_materials': ['none'] } as any, { itemIds: svc.listItems().map((i) => i.id) });
+    const n = svc.listTracks().find((t) => t.kind === 'nutrition')!;
+    const D = '2026-03-04';
+    const by = new Map(svc.listEntries(n.id).map((e) => [e.id, e]));
+    const gone = new Set<number>();
+    const back: string[] = [];
+    const meals = () => svc.getPlan(n.id, D).entryIds.filter((id) => by.get(id)?.data?.kcal != null);
+    for (let i = 0; i < 12; i++) {
+      const ms = meals(); if (!ms.length) break;
+      if (i % 3 === 2) {
+        const r = svc.replaceInPlan(n.id, D, ms[0]);
+        if (r.replacedWith) { gone.add(ms[0]); if (gone.has(r.replacedWith)) back.push(`step ${i}: swap brought back ${by.get(r.replacedWith)!.name}`); }
+      } else { svc.removeFromPlan(n.id, D, ms[0]); gone.add(ms[0]); }
+    }
+    expect(back).toEqual([]);
+    // diet, allergies and the floor still apply after those swaps
+    const plan = svc.getPlan(n.id, D);
+    const prog = svc.getProgramme();
+    for (const id of plan.entryIds) {
+      const e = by.get(id)!;
+      if (e.data?.kcal != null) expect((svc as any).mealOk(e, prog)).toBe(true);
+    }
+    expect(svc.plannedKcal(n.id, D)).toBeGreaterThanOrEqual(svc.getNutritionSettings().calorieFloor);
+  });
 });

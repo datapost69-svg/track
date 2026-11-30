@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld('tracker', {
   openShop: (productId: string, offerIndex: number) => ((navigator as any).userActivation?.isActive ? ipcRenderer.invoke('shop:open', productId, offerIndex) : Promise.resolve(false)),
   copyShopLink: (productId: string, offerIndex: number) => ((navigator as any).userActivation?.isActive ? ipcRenderer.invoke('shop:copy', productId, offerIndex) : Promise.resolve(false)),
   openTutorial: (presetId: string, index: number) => ((navigator as any).userActivation?.isActive ? ipcRenderer.invoke('tutorial:open', presetId, index) : Promise.resolve(false)),
+  copyTutorialLink: (presetId: string, index: number) => ((navigator as any).userActivation?.isActive ? ipcRenderer.invoke('tutorial:copy', presetId, index) : Promise.resolve(false)),
 });

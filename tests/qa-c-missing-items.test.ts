@@ -35,4 +35,24 @@ describe('QA C: missing equipment is named', () => {
     expect(p.message ?? '').toMatch(/^No session today: your library entries need .*Lube/i);
     expect(p.meta.missingItems).toBeTruthy();
   });
+
+  it('sexual: no library and only default items names what the built-in tasks need', async () => {
+    const { svc } = await makeService(D, '');
+    svc.applySetup({ ...SETUP, 'q.tracks_on': ['nutrition', 'fitness', 'sexual', 'lifestyle'], 'q.lifestyle_areas': ['skincare'], 'q.skin_type': 'dry', 'q.skin_concerns': ['none'], 'q.skin_conditions': false, 'q.fitness_level': 'mostly_inactive', 'q.fitness_limits': ['none'], 'q.diet': 'omnivore', 'q.cal_floor': 1500, targetMethod: 'manual', 'q.cal_target': 1700, 'q.pelvic_symptoms': false, 'q.gear_materials': ['none'] } as any, { itemIds: svc.listItems().filter((i: any) => i.available).map((i: any) => i.id) });
+    const sex = svc.listTracks().find((t: any) => t.kind === 'sexual')!;
+    const p = svc.getPlan(sex.id, D);
+    expect(p.entryIds).toEqual([]);
+    expect(p.message ?? '').toMatch(/^No session today: it needs .+\. Tick what you have in Items to plan them\.$/);
+    expect(p.meta.missingItems).toBeTruthy();
+    expect(p.message).not.toBe('Nothing planned today.');
+  });
+  it('sexual: ticking every item plans the built-in tasks and the missing-item message goes', async () => {
+    const { svc } = await makeService(D, '');
+    svc.applySetup({ ...SETUP, 'q.tracks_on': ['nutrition', 'fitness', 'sexual', 'lifestyle'], 'q.lifestyle_areas': ['skincare'], 'q.skin_type': 'dry', 'q.skin_concerns': ['none'], 'q.skin_conditions': false, 'q.fitness_level': 'mostly_inactive', 'q.fitness_limits': ['none'], 'q.diet': 'omnivore', 'q.cal_floor': 1500, targetMethod: 'manual', 'q.cal_target': 1700, 'q.pelvic_symptoms': false, 'q.gear_materials': ['none'] } as any, { itemIds: svc.listItems().map((i: any) => i.id) });
+    const sex = svc.listTracks().find((t: any) => t.kind === 'sexual')!;
+    const p = svc.getPlan(sex.id, D);
+    expect(p.entryIds.length).toBeGreaterThan(0);
+    expect(p.message ?? '').not.toMatch(/needs/);
+    expect(p.meta.missingItems).toBeFalsy();
+  });
 });

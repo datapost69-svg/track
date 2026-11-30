@@ -16,7 +16,7 @@ const NUM_FIELDS: [string, string, string][] = [
 ];
 const PREF_LABELS: [string, string][] = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['snack', 'Snack'], ['dinner', 'Dinner'], ['snack2', 'Second snack'], ['fitness', 'Fitness'], ['sexual', 'Sexual'], ['morning', 'Morning routine'], ['midday', 'Midday routine'], ['evening', 'Evening routine'], ['custom', 'Other tracks']];
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const THEMES: [string, string, string[]][] = [['rose', 'Rose', ['#fbf2ee', '#e597a8', '#8e2f5c']], ['lilac', 'Lilac', ['#f4f0fa', '#a58fd6', '#5d2c79']], ['night', 'Night', ['#1b1320', '#a991d6', '#ea93ba']]];
+const THEMES: [string, string, string[]][] = [['crimson', 'Crimson', ['#22070f', '#b3203c', '#ff97b8']], ['rose', 'Rose', ['#fbf2ee', '#e597a8', '#8e2f5c']], ['lilac', 'Lilac', ['#f4f0fa', '#a58fd6', '#5d2c79']], ['night', 'Night', ['#1b1320', '#a991d6', '#ea93ba']]];
 const PROG: [string, string][] = [['advanceEvery', 'Normal completions per duration increase'], ['levelStepPct', 'Duration increase per step (%)'], ['maxLevel', 'Maximum steps'], ['holdSessions', 'Extra sessions held after “not comfortable”'], ['stepBackCount', '“Not comfortable” ticks that step back'], ['stepBackWindow', '…within the last N sessions'], ['hipMobilitySessions', 'Hip-mobility sessions before hip-gated library entries unlock']];
 
 export function SettingsView() {
@@ -27,8 +27,9 @@ export function SettingsView() {
   const [prog, setProg] = useState<any>(null);
   const [sched, setSched] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
-  const [theme, setTheme] = useState('rose');
+  const [theme, setTheme] = useState('crimson');
   const [showWhy, setShowWhy] = useState(true);
+  const [showGames, setShowGames] = useState(true);
   const [pErr, setPErr] = useState('');
   const [schedErr, setSchedErr] = useState('');
   const [saved, setSaved] = useState('');
@@ -36,7 +37,7 @@ export function SettingsView() {
   const [pg, setPg] = useState<any>(null);
   const flash = (t = 'Saved') => { setSaved(t); setTimeout(() => setSaved(''), 1400); };
   const load = () => { call('getNutritionSettings').then(setS); call('listTracks', true).then(setTracks); };
-  useEffect(() => { load(); bridge().dataPath().then(setPath); call('getProgressionSettings').then(setProg); call('getScheduleSettings').then(setSched); call('getProfile').then(setProfile); call('getAppearance').then((a: any) => { setTheme(a.theme); setShowWhy(a.showWhy !== false); }); call('userLibraryStatus').then(setLib); call('getProgramme').then(setPg); }, []);
+  useEffect(() => { load(); bridge().dataPath().then(setPath); call('getProgressionSettings').then(setProg); call('getScheduleSettings').then(setSched); call('getProfile').then(setProfile); call('getAppearance').then((a: any) => { setTheme(a.theme); setShowWhy(a.showWhy !== false); setShowGames(a.showGames !== false); }); call('userLibraryStatus').then(setLib); call('getProgramme').then(setPg); }, []);
   if (!s || !sched || !prog || !profile) return null;
   const upd = (id: number, patch: any) => call('updateTrack', id, patch).then(load);
   const setBlock = (i: number, patch: any) => setSched({ ...sched, blocks: sched.blocks.map((b: any, k: number) => (k === i ? { ...b, ...patch } : b)) });
@@ -60,8 +61,7 @@ export function SettingsView() {
           <h2>Appearance</h2>
           <div className="row" style={{ marginTop: 12, gap: 12 }}>
             {THEMES.map(([k, label, c]) => (
-              <div key={k} className={`swatch ${theme === k ? 'on' : ''}`} style={{ background: `linear-gradient(135deg, ${c[0]} 45%, ${c[1]} 45% 75%, ${c[2]} 75%)`, color: k === 'night' ? '#f4e6ef' : '#3b2232' }}
-                onClick={() => { setTheme(k); applyTheme(k); call('setAppearance', { theme: k }); }}>{label}</div>
+              <button key={k} type="button" aria-pressed={theme === k} className={`theme-swatch ${theme === k ? 'on' : ''}`} style={{ background: `linear-gradient(45deg, ${c[0]} 45%, ${c[1]} 45% 75%, ${c[2]} 75%)`, color: k === 'night' || k === 'crimson' ? '#fbeedd' : '#3b2232' }} onClick={() => { setTheme(k); applyTheme(k); call('setAppearance', { theme: k }); }}><span className="ts-name">{label}</span>{k === 'crimson' && <span className="ts-default">Default</span>}</button>
             ))}
           </div>
           <label className="row small" style={{ marginTop: 12 }} data-shot="why-toggle"><input type="checkbox" checked={showWhy} onChange={(e) => { setShowWhy(e.target.checked); call('setAppearance', { showWhy: e.target.checked }); }} /> Show “why” info buttons on scheduled items, the calorie target and goal milestones</label>
@@ -134,6 +134,7 @@ export function SettingsView() {
             </div>
           ))}
           <h3>Sexual track · comfort</h3>
+          <label className="row small" style={{ margin: '8px 0' }}><input type="checkbox" checked={showGames} onChange={(e) => { setShowGames(e.target.checked); call('setAppearance', { showGames: e.target.checked }); }} /> Show Games section</label>
           <div className="list" style={{ gap: 8 }}>
             {PROG.map(([k, label]) => (
               <label key={k} className="row" style={{ justifyContent: 'space-between' }}><span className="small">{label}</span><input type="number" min={0} value={prog[k]} onChange={(e) => setProg({ ...prog, [k]: +e.target.value })} style={{ width: 80 }} /></label>
@@ -190,7 +191,7 @@ function PriceCard({ flash }: { flash: (m: string) => void }) {
   return (
     <div className="card" data-shot="stale-price">
       <h2>Product prices</h2>
-      <label className="field">Show “may have changed” after (days)<input type="number" min={r.min} max={r.max} value={v} step={1} onChange={(e) => { setV(e.target.value); setErr(''); }} style={{ width: 80 }} data-stale-days /></label>
+      <label className="field">Show “may have changed” after (days)<input type="text" inputMode="numeric" value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} style={{ width: 80 }} data-stale-days autoComplete="off" /></label>
       <div className="tiny muted">{r.min} to {r.max} days. Default {r.default}. Used by Recommendations and Compare.</div>
       {err && <div className="small" role="alert">{err}</div>}
       <div className="row" style={{ marginTop: 8 }}><button className="primary" onClick={() => { const r2 = staleDaysInput(v, r); if ('error' in r2) setErr(r2.error); else if (r2.value != null) save(r2.value); }}>Save</button>{r.staleDays !== r.default && <button className="ghost" onClick={() => save(null)}>Use default</button>}</div>

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Settings: stale-price limit (default 60, 7 to 365 days), persisted, used by Recommendations and Compare.
 import { describe, it, expect } from 'vitest';
 import initSqlJs from 'sql.js';
@@ -64,12 +65,20 @@ import { staleDaysInput } from '../src/renderer/views/Settings';
 describe('Settings stale-price field', () => {
   const r = { min: 7, max: 365 };
   it('rejects decimals and out-of-range values instead of rounding', () => {
-    for (const v of ['7.4', '30.0', '6', '366', '-5', 'abc', '1e2']) expect(staleDaysInput(v, r), v).toHaveProperty('error');
+    for (const v of ['7.4', '30.0', '6', '366', '-5', '-', 'abc', '1e', '1e2']) expect(staleDaysInput(v, r), v).toHaveProperty('error');
   });
   it('an empty field is no change (nothing to save)', () => {
     expect(staleDaysInput('', r)).toEqual({ value: null }); expect(staleDaysInput('  ', r)).toEqual({ value: null });
   });
   it('whole days in range are saved as typed', () => {
     expect(staleDaysInput('7', r)).toEqual({ value: 7 }); expect(staleDaysInput(' 90 ', r)).toEqual({ value: 90 }); expect(staleDaysInput('365', r)).toEqual({ value: 365 });
+  });
+
+  it('the Settings field is text with numeric inputMode so 1e, - and abc reach staleDaysInput as typed (a type=number input would give an empty value and validity.badInput)', () => {
+    const s = fs.readFileSync('src/renderer/views/Settings.tsx', 'utf8');
+    const tag = s.slice(s.indexOf('data-stale-days') - 180, s.indexOf('data-stale-days') + 20);
+    expect(tag).toMatch(/type="text"/);
+    expect(tag).toMatch(/inputMode="numeric"/);
+    expect(tag).not.toMatch(/type="number"/);
   });
 });

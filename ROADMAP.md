@@ -32,7 +32,8 @@ Everything listed here has been checked on Linux. That means unit tests (142 pas
 - Sexual logging: Complete, optional typed duration and size, notes, and an unticked "Completed, not comfortable" box with an editable comfort-hold/step-back rule. There's no timer and no rating.
 - Body log (weight, measurements, photos) and History.
 - **Redesign:**
-  - Rose, Lilac and Night themes.
+  - Themes: Crimson (default), Rose, Lilac and Night.
+- **Games tab** (sexual track only): Library → Sexual → Games, shown by default, hidden from Settings. Modes stay off and unscheduled and never appear on Today. BPM player (Web Audio, mute, visual-only pulse, tap tempo), hold stopwatch with personal best, six modes with 7 levels, and local achievement chips and events.
   - Bundled Fraunces and DM Sans fonts.
   - Grain, gradients, pills, track icons and colours, micro-animations.
   - Personalised header, illustrated empty states.
@@ -61,13 +62,13 @@ Everything listed here has been checked on Linux. That means unit tests (142 pas
 - **Blocked-time types** (pass 4): Standard (meals allowed inside, no exercise of any kind) or Hard (nothing inside); overnight blocks split at midnight; blank/invalid times fall back; migration to Standard.
 - **Timeline windows and chunks** (pass 4): meals and routines stay in their part of the day or go to Unscheduled; long routines split into ≤30-minute chunks; paired warm-up and session placed or dropped together; moving a session moves its warm-up and respects blocks.
 - **Anytime meals** (pass 4): per-user setting; counted and tickable, listed under Anytime.
-- **Swap and floor** (pass 4): same-track, same-sub-category swaps for every track (programme as the lifestyle sub-category), closest-kcal meal swaps, top-up to the floor after a meal swap/removal.
+- **Swap and floor** (pass 4): same-track, same-sub-category swaps for every track (programme as the lifestyle sub-category), closest-kcal meal swaps that never reuse a meal already removed or swapped out that day, top-up to the floor after a meal swap/removal.
 - **Setup safeguards** (pass 4): body-field validation with errors, goal weight ≥ BMI 18.5 for the height (setup, Settings, service), eating-disorder "yes" also stops balancer cuts, goal direction (increase/decrease).
 - **Allergens** (batch 3): UK 14 + coconut as fixed options plus free text matched as whole words; every meal carries structured allergens; peanut and tree nuts stay separate.
-- **Missing equipment named** (batch 3): with nothing ticked in *What you have*, Today says which item a session needs instead of "No session planned".
-- **Starting looks** (pass 5): five looks, overrides per field, section chips with reset, changes and switch (keep or fresh).
-- **Body hair routine** (pass 5): Simple/Advanced, per-area interval taps only, merged same-method cards, cream patch test.
-- **Recommendations** (pass 5): filters, the one you use, offers per shop, compare, low-stock line, shop and tutorial links through one checked main-process handler.
+- **Missing equipment named** (batch 3): with nothing ticked in *What you have*, Today says which item a session needs instead of "No session planned". The sexual track does the same for built-in tasks when there is no library (or no items), instead of a bare "Nothing planned today."
+- **Starting looks** (pass 5): five looks, overrides per field (including edits made during setup), section chips with reset (Undo toast survives the Look card refresh), readable Show changes, and switch (keep or fresh). Each look's two alternate hairstyles are marked on the Hair goal step.
+- **Body hair routine** (pass 5): Simple/Advanced, per-area interval taps only, merged same-method cards, cream patch test, and a non-blocking "follow the label and patch-test before every use" line on the cream task.
+- **Recommendations** (pass 5): filters, the one you use (item names do not repeat the brand), offers per shop, compare, low-stock line, shop and tutorial Open/Copy link through one checked main-process handler.
 - **Makeup look days** (pass 5): makeup tasks only on days you choose.
 - **Today timeline:** wake/sleep, per-track slots, recurring blocked times, overlap-free placement, drag or time picker, unscheduled list.
 

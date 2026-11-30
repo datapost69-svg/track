@@ -1,7 +1,7 @@
 // Pass 5: recommendations, "the one I use", offers, compare and low stock (spec recommendations-and-compare.md).
 import { describe, it, expect } from 'vitest';
 import { getContent } from '../src/core/content';
-import { shortName, offerViews, priceLine, filterProducts, compareRows, lowStock } from '../src/core/products';
+import { shortName, productItemName, customProductItemName, offerViews, priceLine, filterProducts, compareRows, lowStock } from '../src/core/products';
 import { addDays } from '../src/core/dates';
 import { makeService } from './helpers';
 
@@ -11,6 +11,21 @@ const P = (o: any) => ({ id: 'x', name: 'Thing 100ml', brand: 'B', category: 'cl
 
 describe('products: offers and prices', () => {
   it('short name drops the size', () => { expect(shortName({ name: 'CeraVe Hydrating Cleanser 236ml' })).toBe('CeraVe Hydrating Cleanser'); });
+  it('item name does not repeat the brand when the product name already starts with it', () => {
+    expect(productItemName({ brand: "L'Oréal Paris", name: "L'Oréal Paris True Match 30ml" })).toBe("L'Oréal Paris True Match");
+    expect(productItemName({ brand: 'Fenty Beauty', name: 'Fenty Beauty Eaze Drop' })).toBe('Fenty Beauty Eaze Drop');
+    expect(productItemName({ brand: 'CeraVe', name: 'Hydrating Cleanser 236ml' })).toBe('CeraVe Hydrating Cleanser');
+    expect(customProductItemName({ brand: 'Own', name: 'My serum' })).toBe('Own My serum');
+    expect(customProductItemName({ brand: 'Own', name: 'Own cream' })).toBe('Own cream');
+    expect(productItemName({ brand: 'Bee', name: 'Beeswax Lip Balm' })).toBe('Bee Beeswax Lip Balm');
+    expect(productItemName({ brand: 'The', name: 'Theory serum' })).toBe('The Theory serum');
+    expect(customProductItemName({ brand: 'Bee', name: 'Beeswax Lip Balm' })).toBe('Bee Beeswax Lip Balm');
+    // Punctuation after the brand is a word end, so the brand is not repeated.
+    expect(productItemName({ brand: 'CeraVe', name: 'CeraVe, Moisturising Cream 454g' })).toBe('CeraVe, Moisturising Cream');
+    expect(productItemName({ brand: 'CeraVe', name: 'CeraVe: Moisturising Cream' })).toBe('CeraVe: Moisturising Cream');
+    expect(customProductItemName({ brand: 'CeraVe', name: 'CeraVe, Moisturising' })).toBe('CeraVe, Moisturising');
+  });
+
   it('cheapest £/ml among priced, still-sold offers; verified first; per-ml computed when missing', () => {
     const p = P({ offers: [
       { retailer: 'A', url: 'https://a.example.com/', price_gbp: 10, price_per_ml: null, verified: true, price_verified: true, last_checked: D },

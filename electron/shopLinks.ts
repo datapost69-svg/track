@@ -19,14 +19,21 @@ export function shopUrlFor(bundle: Pick<ContentBundle, 'products'>, productId: u
   if (/[\s<>"`\\]/.test(raw)) throw new ShopLinkError('This offer link is not valid.');
   let u: URL;
   try { u = new URL(raw); } catch { throw new ShopLinkError('This offer link is not valid.'); }
-  if (u.protocol !== 'https:' || u.username || u.password || !u.hostname.includes('.')) throw new ShopLinkError('Only https shop links are opened.');
+  if (u.protocol !== 'https:' || u.username || u.password) throw new ShopLinkError('Only https shop links are opened.');
   if (isIpHost(u.hostname)) throw new ShopLinkError('Shop links must use a shop name, not an IP address.');
+  if (isLocalhost(u.hostname)) throw new ShopLinkError('Shop links must use a shop name, not localhost.');
+  if (!u.hostname.includes('.')) throw new ShopLinkError('Only https shop links are opened.');
   return u.href; // the parsed, normalised URL: what was checked is what is opened or copied
 }
 
-/** IPv4 (any form the URL parser normalises to dotted decimal, e.g. 127.1 or 0x7f.0.0.1) or bracketed IPv6. */
+/** IPv4 (any form the URL parser normalises to dotted decimal, e.g. 127.1 or 0x7f.0.0.1) or IPv6 (bracketed or as the URL parser yields it). */
 export function isIpHost(hostname: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.startsWith('[') || hostname.includes(':');
+}
+/** localhost or any host that ends in .localhost, any case, with or without a trailing dot (https://localhost./ and https://sub.localhost/ would otherwise pass the "host contains a dot" check). */
+export function isLocalhost(hostname: string): boolean {
+  const h = hostname.replace(/\.+$/, '').toLowerCase();
+  return h === 'localhost' || h.endsWith('.localhost');
 }
 
 /** Hair tutorial links: the same checks, looked up by hair preset id and tutorial index in the bundled content. */

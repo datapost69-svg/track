@@ -2,3 +2,6 @@
 # These are unsalted sha256 hashes of short phrases, so they can be guessed: only truly generic, non-private
 # list items (e.g. a plain exercise name) belong here, and every entry needs the user's approval.
 # Lines starting with # are comments. Any other line that is not a hash fails the check.
+fa720a996bbb9fabdec862c331a689970eb011e6edea5b46271e63144b41b493
+389f720f08acb61b59b22742b6b7f7939894b9aa940465ca5f721cfdfc80a90e
+70de5fb6a24edf5802cd45b328716f6a84db29d7779a807fd7b16557c479c278

@@ -10,6 +10,8 @@ const fake = { products: [{ id: 'p.one', offers: [
   { url: 'https://127.0.0.1/x' }, { url: 'hTTps:boots.com/x' }, { url: 'HTTPS://boots.com/x' }, { url: 'hTTps://boots.com/x' }, { url: 'https:boots.com/x' },
   { url: 'https://127.1/x' }, { url: 'https://0x7f.0.0.1/x' }, { url: 'https://2130706433/x' }, { url: 'https://[::1]/x' }, { url: 'https://10.0.0.5:8443/shop' },
   { url: 'https://Shop.Example.co.uk/a b' }, { url: 'https://shop.example.co.uk' },
+  { url: 'https://localhost./x' }, { url: 'https://LOCALHOST/x' }, { url: 'https://[2001:db8::1]/x' },
+  { url: 'https://sub.localhost/x' }, { url: 'https://a.b.localhost./x' }, { url: 'https://Sub.LocalHost/x' },
 ] }] } as any;
 
 describe('shop links allow-list', () => {
@@ -18,8 +20,10 @@ describe('shop links allow-list', () => {
     expect(shopUrlFor(fake, 'p.one', 18)).toBe('https://shop.example.co.uk/'); // href, not the raw string
   });
   it('refuses IP hosts (127.0.0.1 and its other spellings, IPv6, private ranges)', () => {
-    for (const i of [7, 12, 13, 14, 15, 16]) expect(() => shopUrlFor(fake, 'p.one', i), String(i)).toThrow(/not an IP address|https/);
-    expect(() => shopUrlFor(fake, 'p.one', 7)).toThrow(/not an IP address/);
+    for (const i of [7, 12, 13, 14, 15, 16, 21]) expect(() => shopUrlFor(fake, 'p.one', i), String(i)).toThrow(/not an IP address/);
+  });
+  it('refuses localhost and any host that ends in .localhost, any case, with or without a trailing dot', () => {
+    for (const i of [6, 19, 20, 22, 23, 24]) expect(() => shopUrlFor(fake, 'p.one', i), String(i)).toThrow(/not localhost/);
   });
   it('requires the lowercase https:// scheme as written (hTTps:boots.com/x and friends refused)', () => {
     for (const i of [8, 9, 10, 11]) expect(() => shopUrlFor(fake, 'p.one', i), String(i)).toThrow(/Only https/);
@@ -67,5 +71,7 @@ describe('shop links allow-list', () => {
     expect(main.match(/clipboard\.writeText\(/g)?.length).toBe(1);
     expect(main).toMatch(/ipcMain\.handle\('shop:copy', \(e, productId: unknown, offerIndex: unknown\) => copyChecked\(e, shopUrlFor\(getContent\(\), productId, offerIndex\)\)\)/);
     expect(pre).toMatch(/copyShopLink: \(productId: string, offerIndex: number\) => \(\(navigator as any\)\.userActivation\?\.isActive/);
+    expect(main).toMatch(/ipcMain\.handle\('tutorial:copy', \(e, presetId: unknown, index: unknown\) => copyChecked\(e, tutorialUrlFor\(getContent\(\), presetId, index\)\)\)/);
+    expect(pre).toMatch(/copyTutorialLink: \(presetId: string, index: number\) => \(\(navigator as any\)\.userActivation\?\.isActive/);
   });
 });

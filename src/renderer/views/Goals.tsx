@@ -14,7 +14,8 @@ export function GoalsView({ focus }: { focus?: number }) {
   const [templates, setTemplates] = useState<any[]>([]);
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
-  const load = () => { call('goalsOverview').then(setGoals); call('hairGoal').then(setHair); };
+  const [hairSuggest, setHairSuggest] = useState<any>(null);
+  const load = () => { call('goalsOverview').then(setGoals); call('hairGoal').then(setHair); call('aesthetic').then((a: any) => setHairSuggest(a.hairSuggest)); };
   useEffect(() => { load(); call('hairPresets').then(setPresets); call('goalTemplates').then(setTemplates); }, []);
   useEffect(() => { if (focus) setTimeout(() => document.getElementById(`goal-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [focus, goals.length]);
   const hairGoalRow = goals.find((g) => (g.templateId ?? '').startsWith('hair:'));
@@ -25,7 +26,7 @@ export function GoalsView({ focus }: { focus?: number }) {
       <section className="soft-card" style={{ marginBottom: 20 }} id={hairGoalRow ? `goal-${hairGoalRow.id}` : undefined} data-shot="hair-goal">
         {hair && !picking ? <HairDetail hair={hair} goal={hairGoalRow} reload={load} onChange={() => setPicking(true)} /> : (
           <div><div className="row"><h2>Hair goal</h2><div className="spacer" />{hair && <button className="ghost" onClick={() => setPicking(false)}>Cancel</button>}</div>
-            <HairPicker presets={presets} value={hair?.preset.id ?? null} currentCm={hair?.currentCm ?? null} onPick={(id) => call('setHairPreset', id).then(() => { setPicking(false); load(); })} /></div>
+            <HairPicker presets={presets} value={hair?.preset.id ?? null} currentCm={hair?.currentCm ?? null} suggest={hairSuggest} onPick={(id) => call('setHairPreset', id).then(() => { setPicking(false); load(); })} /></div>
         )}
       </section>
       <BodyHairSection />

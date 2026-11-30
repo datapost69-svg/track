@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HowToModal } from './HowTo';
 import { call } from '../api';
 import { Empty } from '../icons';
+import { GamesView } from './Games';
 
 const REASON: Record<string, string> = { inactive: 'Inactive', phase: 'Not unlocked yet', 'item-missing': 'Item removed', 'item-unavailable': 'Item disabled', 'item-phase': 'Item not unlocked yet' };
 const SEX_CATS = ['pelvic-floor', 'edging/control', 'prostate', 'capacity', 'positions/endurance', 'sensation', 'stamina/recovery', 'timer', 'user'];
@@ -24,9 +25,11 @@ export function LibrariesView() {
   const [edit, setEdit] = useState<any>(null);
   const [howTo, setHowTo] = useState<any>(null);
   const [prog, setProg] = useState<string>('all');
-  useEffect(() => { call('listTracks').then((t) => { setTracks(t); setTid((x) => x ?? t[0]?.id); }); call('listItems').then(setItems); }, []);
+  const [sub, setSub] = useState<'entries' | 'games'>('entries');
+  const [showGames, setShowGames] = useState(true);
+  useEffect(() => { call('listTracks').then((t) => { setTracks(t); setTid((x) => x ?? t[0]?.id); }); call('listItems').then(setItems); call('getAppearance').then((a: any) => setShowGames(a.showGames !== false)); }, []);
   const load = () => tid && call('listEntries', tid).then(setEntries);
-  useEffect(() => { load(); setEdit(null); setProg('all'); }, [tid]);
+  useEffect(() => { load(); setEdit(null); setProg('all'); setSub('entries'); }, [tid]);
   const track = tracks.find((t) => t.id === tid);
   if (!track) return null;
   const save = async () => { if (!edit.name.trim()) return; const saved = await call('saveEntry', edit); await load(); setEdit({ ...edit, id: saved.id }); };
@@ -42,6 +45,15 @@ export function LibrariesView() {
       <div className="head"><h1>Library</h1><div className="spacer" />
         {tracks.map((t) => <button key={t.id} className={`tab ${t.id === tid ? 'on' : ''}`} onClick={() => setTid(t.id)}>{t.name}</button>)}
       </div>
+      {track.kind === 'sexual' && showGames && (
+        <div className="track-subnav">
+          <div className="seg" role="tablist" aria-label="Sexual library">
+            <button type="button" role="tab" aria-selected={sub === 'entries'} className={sub === 'entries' ? 'on' : ''} onClick={() => setSub('entries')}>Entries</button>
+            <button type="button" role="tab" aria-selected={sub === 'games'} className={sub === 'games' ? 'on' : ''} onClick={() => setSub('games')}>Games</button>
+          </div>
+        </div>
+      )}
+      {track.kind === 'sexual' && showGames && sub === 'games' ? <GamesView /> : (
       <div className="split">
         <div className="card">
           <div className="row" style={{ marginBottom: 8 }}><span className="muted small">{shown.length} entries · {shown.filter((e) => !e.eligibleReason).length} in rotation</span><div style={{ flex: 1 }} /><button className="primary" onClick={() => setEdit(blank(track))}>New entry</button></div>
@@ -118,6 +130,7 @@ export function LibrariesView() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

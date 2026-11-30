@@ -4,7 +4,7 @@
 // Usage: npm run build first, then `node scripts/check-launch-offline.mjs [seconds]`. xvfb-run is used only on Linux
 // without a DISPLAY; Windows and macOS start Electron directly. The TCP poll (pgrep + ss) runs on Linux only; the net log
 // and data-file checks run everywhere.
-// Linux ground truth: Electron runs under `strace -f`, so every connect/sendto/sendmsg syscall to a non-loopback IPv4/IPv6
+// Linux ground truth: Electron runs under `strace -f`, so every connect/sendto/sendmsg/sendmmsg syscall to a non-loopback IPv4/IPv6
 // address from any app process fails the check, including UDP, DNS (anything to port 53, even on loopback, and the
 // nscd/systemd-resolved sockets) and connections that close within milliseconds, which the ss poll cannot see.
 // strace is required on Linux (PT_NO_STRACE=1 skips that layer, and the summary says so).
@@ -27,7 +27,7 @@ const straceLog = path.join(tmp, 'strace.log');
 const traced = process.platform === 'linux' && !process.env.PT_NO_STRACE;
 if (traced && !has('strace')) { console.error('check-launch-offline: strace is not installed (apt install strace), or set PT_NO_STRACE=1'); process.exit(2); }
 if (traced) {
-  const tr = ['strace', '-f', '-qq', '-s', '200', '-e', 'trace=connect,sendto,sendmsg', '-o', straceLog];
+  const tr = ['strace', '-f', '-qq', '-s', '200', '-e', 'trace=connect,sendto,sendmsg,sendmmsg', '-o', straceLog];
   if (plan.xvfb) plan.args = ['-a', ...tr, ...plan.args.slice(1)];
   else { plan.args = [...tr.slice(1), plan.cmd, ...plan.args]; plan.cmd = 'strace'; }
 }

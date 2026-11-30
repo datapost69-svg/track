@@ -376,10 +376,10 @@ describe('N4: weight unit spellings and readable errors', () => {
   it('normalises spellings; parses stones and pounds; unknown units are refused with a message', async () => {
     const { normalizeWeightUnit, parseWeightKg } = await import('../src/core/body');
     for (const [u, n] of [['KG', 'kg'], ['kgs', 'kg'], ['lbs.', 'lb'], ['Pounds', 'lb'], ['st.', 'st'], ['Stone', 'st'], ['st lb', 'st_lb'], ['st & lb', 'st_lb'], ['stone and pounds', 'st_lb'], ['', null], ['furlong', null]] as const) expect(normalizeWeightUnit(u)).toBe(n);
-    expect(parseWeightKg('10 st 4 lb', 'kg')).toEqual({ kg: 65.3, entered: '10 st 4 lb' });
-    expect(parseWeightKg('10 4', 'st lb')).toEqual({ kg: 65.3, entered: '10 st 4 lb' });
-    expect(parseWeightKg('160 lbs', '')).toEqual({ kg: 72.6, entered: '160 lb' });
-    expect(parseWeightKg('72,5', '')).toEqual({ kg: 72.5, entered: '72.5 kg' });
+    expect(parseWeightKg('10 st 4 lb', 'kg')).toMatchObject({ kg: 65.3, entered: '10 st 4 lb' });
+    expect(parseWeightKg('10 4', 'st lb')).toMatchObject({ kg: 65.3, entered: '10 st 4 lb' });
+    expect(parseWeightKg('160 lbs', '')).toMatchObject({ kg: 72.6, entered: '160 lb' });
+    expect(parseWeightKg('72,5', '')).toMatchObject({ kg: 72.5, entered: '72.5 kg' });
     expect(parseWeightKg('10 st 15 lb', '')).toHaveProperty('error');
     expect((parseWeightKg('70', 'furlong') as any).error).toMatch(/Unknown weight unit "furlong"/);
     expect((parseWeightKg('ten', 'kg') as any).error).toMatch(/Enter a weight like/);

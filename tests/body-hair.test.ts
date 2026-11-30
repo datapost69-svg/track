@@ -106,6 +106,9 @@ describe('body hair: service and Today', () => {
     svc.toggleCheck(life.id, D, p.id);
     expect(bhCards(svc, life, addDays(D, 1)).some((e: any) => e.bodyHair.method === 'patch_test' || e.bodyHair.method === 'depilatory_cream')).toBe(false);
     expect(bhCards(svc, life, addDays(D, 2)).some((e: any) => e.bodyHair.method === 'depilatory_cream')).toBe(true);
+    const cream = bhCards(svc, life, addDays(D, 2)).find((e: any) => e.bodyHair.method === 'depilatory_cream');
+    expect(cream.bodyHair.reminder).toBe('Follow the label and patch-test before every use.');
+    expect(cream.howTo.notes).toContain('Follow the label and patch-test before every use.');
   });
   it('a look fills body hair; editing it shows as a body-hair change on the chip', async () => {
     const { svc } = await makeService(D, '');

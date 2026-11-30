@@ -57,4 +57,19 @@ describe('parseStraceLog', () => {
     expect(r.attempts).toBe(1);
     expect(r.problems).toEqual(['syscall: connect [2001:db8::1]:443 (pid 2)']);
   });
+
+  it('flags a sendmmsg to a non-loopback address (batched UDP, distinct from sendmsg)', () => {
+    const r = parseStraceLog('9  sendmmsg(3, [{msg_name={sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, msg_namelen=16, msg_iov=[{iov_base="q", iov_len=20}], msg_iovlen=1, msg_controllen=0, msg_flags=0}], 1, 0) = 1');
+    expect(r.attempts).toBe(1);
+    expect(r.problems).toEqual(['syscall: sendmmsg 8.8.8.8:53 (DNS) (pid 9)']);
+  });
+
+  it('flags a non-loopback destination later in the same sendmmsg (or sendmsg) as a loopback one', () => {
+    const r = parseStraceLog('4  sendmmsg(3, [{msg_name={sa_family=AF_INET, sin_port=htons(9), sin_addr=inet_addr("127.0.0.1")}, msg_namelen=16}, {msg_name={sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, msg_namelen=16}], 2, 0) = 2');
+    expect(r.attempts).toBe(2);
+    expect(r.problems).toEqual(['syscall: sendmmsg 8.8.8.8:53 (DNS) (pid 4)']);
+    const s = parseStraceLog('5  sendmsg(3, {msg_name={sa_family=AF_INET, sin_port=htons(9), sin_addr=inet_addr("127.0.0.1")}, msg_name={sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("1.2.3.4")}}, 0) = 0');
+    expect(s.attempts).toBe(2);
+    expect(s.problems).toEqual(['syscall: sendmsg 1.2.3.4:443 (pid 5)']);
+  });
 });

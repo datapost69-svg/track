@@ -1,12 +1,14 @@
-/** Hair goal presets: pick one target style. The reference look (wolf cut) is featured. */
-export function HairPicker({ presets, value, onPick, currentCm }: { presets: any[]; value: string | null; onPick: (id: string) => void; currentCm: number | null }) {
+/** Hair goal presets: pick one target style. The reference look (wolf cut) is featured. A look's two alternate styles are marked when one is set. */
+export function HairPicker({ presets, value, onPick, currentCm, suggest }: { presets: any[]; value: string | null; onPick: (id: string) => void; currentCm: number | null; suggest?: { look: string; default?: string | null; alternates: string[] } | null }) {
+  const alt = new Set(suggest?.alternates ?? []);
+  const altNames = presets.filter((p) => alt.has(p.id)).map((p) => p.name);
   return (
     <div data-shot="hair-picker">
-      <div className="small muted" style={{ marginBottom: 10 }}>Pick one target style. The haircare plan uses it for growth stages, what to ask at each trim, styling and products.{currentCm ? ` Current length: ${currentCm} cm.` : ''}</div>
+      <div className="small muted" style={{ marginBottom: 10 }}>Pick one target style. The haircare plan uses it for growth stages, what to ask at each trim, styling and products.{currentCm ? ` Current length: ${currentCm} cm.` : ''}{suggest && altNames.length ? ` ${suggest.look} also has ${altNames.join(' and ')} as alternates.` : ''}</div>
       <div className="tiles">
         {presets.map((p) => (
           <button key={p.id} className={`tile ${p.featured ? 'featured' : ''} ${value === p.id ? 'on' : ''}`} onClick={() => onPick(p.id)}>
-            <div className="row"><HairGlyph id={p.id} /><div className="grow"><div className="gtitle" style={{ fontSize: p.featured ? 16 : 13 }}>{p.name}</div>{p.reference && <span className="badge">Your reference look</span>}</div></div>
+            <div className="row"><HairGlyph id={p.id} /><div className="grow"><div className="gtitle" style={{ fontSize: p.featured ? 16 : 13 }}>{p.name}</div>{p.reference && <span className="badge">Your reference look</span>}{alt.has(p.id) && suggest && <span className="badge">{`Also from ${suggest.look}`}</span>}</div></div>
             <div className="small" style={{ marginTop: 6 }}>{p.summary}</div>
             <div className="tiny muted" style={{ marginTop: 6 }}>Needs about {p.targetCm} cm on top · ~{p.monthsFromShort} months from short · trim every {Math.round(p.trimEveryDays / 7)} weeks · upkeep {p.suits.upkeep}</div>
             {p.featured && <div className="tiny" style={{ marginTop: 6 }}>Suits: {p.suits.hairTypes.join(', ')} hair · {p.suits.faceShapes.join(', ')} faces</div>}

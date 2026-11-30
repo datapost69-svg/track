@@ -49,9 +49,11 @@ describe('product pick ↔ Items', () => {
     expect(svc.listItems().length).toBe(n0 + 1);
     expect(item('pick:serum')).toMatchObject({ available: true });
     expect(item('pick:serum').name).toContain(a.brand);
+    expect(item('pick:serum').name.toLowerCase().split(a.brand.toLowerCase()).length - 1).toBe(1);
     svc.selectProduct('serum', b.id);
     expect(svc.listItems().length).toBe(n0 + 1);
     expect(item('pick:serum').name).toContain(b.brand);
+    expect(item('pick:serum').name.toLowerCase().split(b.brand.toLowerCase()).length - 1).toBe(1);
     svc.selectProduct('serum', null);
     expect(item('pick:serum').available).toBe(false);
     svc.addCustomProduct('serum', { name: 'My serum', brand: 'Own' });
